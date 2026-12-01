@@ -1,15 +1,21 @@
 # Enterprise Support Agent V2｜企业售后智能客服 Agent
 
-一个面向电商售后场景的 Python 全栈 Agent 工程演示：把订单查询、政策问答、物流查询与人工审批组织成可观察、可评估、带租户边界的工作流。项目将 Dify 原型迁移为代码实现，覆盖 FastAPI、SQLite、LangChain、LangGraph、Chroma RAG、Langfuse、pytest、Docker Compose 和 Vue 3。
+一个面向电商售后场景的 Python 全栈 Agent 工程演示：把订单查询、政策问答、物流查询与人工审批组织成可观察、可评估、带租户边界的工作流。项目将 Dify 原型迁移为代码实现，覆盖 FastAPI、PostgreSQL、pgvector、LangChain、LangGraph、RAG、Langfuse、pytest、Docker Compose 和 Vue 3。
 
 ## 项目概览
 
-- **业务流程**：身份与租户校验 → FastAPI → LangGraph 路由 → 订单查询、政策 RAG、模拟物流或审批流程。
+- **业务流程**：身份与租户校验 → FastAPI → LangGraph 路由 → PostgreSQL 订单/工单查询、政策 RAG、模拟物流或审批流程。
 - **Vue 工作台**：Dashboard、智能客服、订单、审批、知识库、评估和可观测性页面。
-- **RAG 与观测**：Chroma Top-K 检索、政策来源与证据展示；Langfuse 可记录请求、Graph 节点和模型 Generation。
+- **RAG 与观测**：Chroma 为现有演示默认检索后端，pgvector 提供隔离的 PostgreSQL 向量检索与对照能力；支持政策来源和证据展示，Langfuse 可记录请求、Graph 节点和模型 Generation。
 - **工程验证**：角色与租户隔离、审批任务分配、pytest、GitHub Actions 和 Docker Compose。
 
-**技术栈：** Python 3.12 · FastAPI · SQLite · LangChain · LangGraph · Chroma · Langfuse · Vue 3 · Vite · Docker Compose
+**技术栈：** Python 3.12 · FastAPI · PostgreSQL 16 · SQLAlchemy 2 · Alembic · pgvector · LangChain · LangGraph · Chroma · Langfuse · SQLite（本地演示与 Checkpoint）· Vue 3 · Vite · Docker Compose
+
+## V2.5 数据层演进
+
+PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单、审批和运行记录使用 SQLAlchemy 2.x、Alembic 与带租户约束的 Repository；pgvector 用于隔离的政策向量实验和检索对照。现有 Chroma 集合保留为演示默认 RAG 后端，LangGraph checkpoint 仍由 SQLiteSaver 管理。SQLite/Chroma 中既有数据保持独立，不会被实验索引覆盖。
+
+迁移说明、当前边界和本机验证命令见 [`Phase 1 PostgreSQL 实施记录`](docs/phase1_postgres_foundation.md)。不要对正在使用的 SQLite/Chroma 数据执行迁移命令；此阶段仅对隔离的 PostgreSQL 开发库使用 Alembic。
 
 ## 业务流程与演示
 
@@ -25,7 +31,7 @@
 
 本地可以从“查询订单1001”或“退款多久能到账？”开始体验；审批流程使用 `approved_demo` 状态。订单、身份和物流均为虚构演示数据。
 
-**验证记录：**本机 pytest **157 passed**，Vue 生产构建通过；合成政策请求已在 Langfuse Cloud 生成包含请求根 Span、Graph 节点和 `ChatOpenAI` Generation 的 Trace。2026-11-23 WSL 部署版本的 Phase 6 与 V2.1 验收通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
+**本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **241 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
 
 ## 项目架构
 
@@ -35,12 +41,13 @@ flowchart LR
   V --> F[FastAPI API]
   F --> A[Bearer 主体 → tenant membership / role / customer]
   A --> G[LangGraph 路由与状态流]
-  G -->|订单查询| S[(SQLite 订单与运行记录)]
+  G -->|订单/工单查询| S[(PostgreSQL 业务数据)]
   G -->|政策问答| R[LangChain RAG]
-  R --> C[(Chroma 政策向量库)]
+  R --> C[(Chroma 默认政策向量库)]
+  R -. 独立实验 .-> PGV[(PostgreSQL + pgvector)]
   R --> M[SiliconFlow Embedding / Qwen]
   G -->|退款申请| H[SQLite Checkpoint / 演示审批]
-  H --> T[(SQLite assigned approval tasks)]
+  H --> T[(PostgreSQL assigned approval tasks)]
   A -->|Customer owner / Service grant / Admin scope| S
   G -->|物流查询| L[本地模拟 Logistics HTTP API]
   G -->|电商订单 / 售后资格| I[MockShop Adapter]
@@ -107,7 +114,7 @@ npm run dev
 5. 输入“帮我给订单1001申请退款”，然后切换到审批人处理待办。
 6. 在售后演示面板检查订单 `2003` 或 `2006` 的资格并创建模拟申请。
 
-完整启动步骤见 [`演示指南`](docs/demo_runbook.md)。所有订单、身份和物流信息均为虚构样例；审批流程不会调用真实退款接口。运行配置的政策问答会请求对应模型服务。
+5 分钟讲解路线见 [`项目演示讲解稿`](docs/demo_talk_track.md)。完整启动步骤见 [`演示指南`](docs/demo_runbook.md)。所有订单、身份和物流信息均为虚构样例；审批流程不会调用真实退款接口。运行配置的政策问答会请求对应模型服务。
 
 接口和评估口径见 [`API 参考`](docs/api_reference_v2_1.md)、[`评估记录`](docs/evaluation_v2_1.md)、[`架构图`](ARCHITECTURE.md)。
 

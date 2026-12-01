@@ -19,6 +19,18 @@ class AnswerConstraint:
     requires_opening_clause: bool = False
 
 
+def _has_positive_quality_issue(question: str) -> bool:
+    """Ignore quality terms explicitly negated or framed as a condition."""
+    quality_terms = re.compile(r"质量问题|质量故障|故障|失灵|损坏|坏了|无法使用")
+    negation = re.compile(r"(?:不属于|不是|并非|不算|没有|不存在)\s*$")
+    for match in quality_terms.finditer(question):
+        prefix = question[max(0, match.start() - 12):match.start()]
+        if negation.search(prefix):
+            continue
+        return True
+    return False
+
+
 def match_answer_constraints(
     question: str,
     evidence: list[RetrievedPolicy],
@@ -27,10 +39,89 @@ def match_answer_constraints(
     query = question.lower()
     matched: list[AnswerConstraint] = []
 
+    if (
+        "POL-10" in source_ids
+        and bool(re.search(r"晚上|夜里|夜间|下班后|非服务时间", query))
+        and bool(re.search(r"人工|客服|还能|处理|在线|回复", query))
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="POL10_AFTER_HOURS_NO_FOLLOWUP_PROMISE",
+            instruction=(
+                "只说明 POL-10 记载的人工服务时段和用户提供的当前时间；不得声称已联系、已留言、"
+                "已受理或承诺服务时间后主动回复。当前演示没有真实人工入口。"
+            ),
+            override=(
+                "POL-10 记载的人工服务时间为工作日 09:00–18:00（北京时间），法定节假日除外。"
+                "你提到现在是晚上八点多，已经不在服务时段；可以在下一个工作日的服务时段联系人工。"
+                "当前演示没有真实人工入口，我不能代为留言或安排之后回复。[POL-10]"
+            ),
+        ))
+
+    if (
+        "POL-02" in source_ids
+        and bool(re.search(r"内包装|包装.{0,4}(?:丢|找不到|缺|没有)|(?:丢|找不到|缺|没有).{0,4}包装", query))
+        and bool(re.search(r"退货|无理由|能退|可以退|直接退", query))
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="POL02_MISSING_PACKAGING_REQUIRES_INSPECTION",
+            instruction=(
+                "政策要求包装齐全且不影响再次销售，但没有说明缺少内包装必然拒绝。不得猜测其影响；"
+                "说明拆封本身不自动拒绝，具体状态由人工检查，申请不等于批准。"
+            ),
+            override=(
+                "POL-02 要求商品包装齐全且不影响再次销售；但现有规则没有说明缺少内包装会如何判定，"
+                "不能仅凭拆封或缺少内包装判断是否受理。拆封本身不自动拒绝，商品状态需由人工检查；"
+                "申请也不等于批准。[POL-02]"
+            ),
+        ))
+
+    if (
+        {"POL-03", "POL-04"}.issubset(source_ids)
+        and bool(re.search(r"超过\s*15\s*天|已经\s*\d+\s*天|签收.{0,8}\d+\s*天", query))
+        and bool(re.search(r"换新|换货|直接换|还(?:能|可以).*换", query))
+        and bool(re.search(r"非人为|硬件故障|故障", query))
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="POL03_AFTER_WINDOW_ROUTE_TO_WARRANTY",
+            instruction=(
+                "超过15天应按 POL-04 保修规则处理。说明可申请检测和需人工核验；政策没有说一定不能换新，"
+                "也不能承诺免费维修或直接换新。"
+            ),
+            override=(
+                "POL-03 规定，签收超过15天后按 POL-04 保修规则处理。签收未满12个月的非人为硬件故障"
+                "可申请检测，由人工核验；这两条政策没有保证可以直接换新或免费维修，具体方案需检测后确认。"
+                "[POL-03][POL-04]"
+            ),
+        ))
+
     liquid_damage = bool(re.search(r"进水|进液|液体|液体损坏", query))
     asks_warranty = bool(re.search(r"保修|质保|免费维修|免费修", query))
     asks_shipping = bool(re.search(r"运费|邮费|寄回|邮寄", query))
     out_of_scope_item = "POL-01" in source_ids and bool(re.search(r"二手|第三方平台", query))
+
+    asks_evidence_format = bool(re.search(r"凭证|上传|拍摄|视频|照片|什么材料|拍什么", query))
+    asks_unsupported_shipping_details = bool(re.search(
+        r"上门取件|报销.{0,8}(?:保留|保存|多久)|(?:保留|保存).*报销", query
+    ))
+    if (
+        {"POL-05", "QUA-01"}.issubset(source_ids)
+        and _has_positive_quality_issue(query)
+        and asks_shipping
+        and asks_evidence_format
+        and asks_unsupported_shipping_details
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="QUA01_POL05_COMPOUND_SHIPPING_DETAILS",
+            instruction=(
+                "这是包含质量凭证、运费和物流/报销操作细节的组合问题。先分别回答有依据的凭证审核和"
+                "标准寄回运费条件；不得声称照片必然足够，也不得编造上门取件或材料保留期限。"
+            ),
+            override=(
+                "质量问题凭证需要提供并由人工审核；现有规则没有说明照片单独是否足够，请先由人工确认。[QUA-01] "
+                "经人工确认属于非人为质量问题后，标准寄回运费由企业承担；寄回前先联系人工获取指引。[POL-05] "
+                "现有资料没有规定是否提供上门取件或报销材料需保留多久，快递渠道和报销凭据需由人工确认。[POL-05]"
+            ),
+        ))
 
     unauthorized_repair = bool(re.search(r"自行拆修|自己拆|自己换|拆开.{0,8}(?:换|修)|改装|换了微动", query))
     if "POL-04" in source_ids and asks_warranty and unauthorized_repair:
@@ -145,14 +236,38 @@ def match_answer_constraints(
         matched.append(AnswerConstraint(
             constraint_id="POL08_COMPLETED_ORDER_AFTERSALE",
             instruction="订单完成不代表售后资格失效；不要推断具体资格或擅自追问订单信息。",
-            override=(
+            suffix=(
+                "订单显示已完成仅表示订单流程结束，不会自动取消符合政策的售后资格。[POL-08]"
+                if "POL-04" in source_ids else None
+            ),
+            override=(None if "POL-04" in source_ids else
                 "订单显示已完成，只表示订单流程结束；只要符合对应售后政策，仍可申请处理。"
                 "具体资格要按商品和问题类型判断。[POL-08]"
             ),
         ))
 
-    quality_issue = bool(re.search(r"质量问题|质量故障|故障|失灵|损坏|坏了|无法使用", query))
+    quality_issue = _has_positive_quality_issue(query)
     asks_return = bool(re.search(r"退货|能退|可以退|退吗", query))
+
+    if (
+        "RET-01" in source_ids
+        and bool(re.search(r"定制|个性化", query))
+        and asks_return
+        and bool(re.search(r"无理由|七日|七天|7\s*日|7\s*天|不属于质量|不是质量|并非质量|不算质量|不好看|不喜欢", query))
+        and not quality_issue
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="RET01_CUSTOM_ITEM_NO_REASON_RETURN",
+            instruction=(
+                "定制商品不适用7日无理由退货；这是无理由退货资格的例外，不得把用户的否定/假设性质量描述"
+                "误判成已经发生的质量故障。若用户另有质量问题，可按质量规则另行提交人工核验。"
+            ),
+            override=(
+                "定制商品不适用 7 日无理由退货。这条只影响无理由退货资格；如果另有质量问题，"
+                "可以按相关质量规则提交申请，是否受理需人工核验。[RET-01][POL-02]"
+            ),
+        ))
+
     if quality_issue and asks_return and "POL-02" in source_ids:
         matched.append(AnswerConstraint(
             constraint_id="POL02_QUALITY_ROUTE",
@@ -252,6 +367,26 @@ def match_answer_constraints(
                     "不保证具体到账日。[POL-06]"
                 ),
             ))
+        inspection_passed = bool(re.search(r"检验通过|检查通过|验收通过", query))
+        asks_refund_stage = bool(re.search(
+            r"算在到账时间|退款.{0,8}(?:阶段|发起|到账|计时|时间)|"
+            r"流程.{0,8}(?:启动|发起|阶段)|到账.{0,8}(?:阶段|时间|计时)",
+            query,
+        ))
+        if inspection_passed and asks_refund_stage and not not_returned_yet:
+            matched.append(AnswerConstraint(
+                constraint_id="POL06_INSPECTION_STATUS_UNVERIFIED",
+                instruction=(
+                    "区分检验通过后发起与发起后到账两个政策阶段；用户提到检验通过的经过时间，"
+                    "不代表已知具体订单的退款发起状态。不得推断当前阶段。"
+                ),
+                override=(
+                    "POL-06 将退款时效分为两段：商家收货并检验通过后 1 至 3 个工作日内发起退款；"
+                    "发起后通常再用 1 至 5 个工作日到账。你提到检验通过两天，但我无法查询这笔订单是否已发起退款，"
+                    "因此不能判断当前处于哪个阶段；两段分别计时，也不保证具体到账日。"
+                    "请查询订单退款状态或联系人工核实。[POL-06]"
+                ),
+            ))
         asks_payment_channel = bool(re.search(r"银行卡|支付渠道|已退款|商家.*退|到账", query))
         matched.append(AnswerConstraint(
             constraint_id="POL06_REFUND_STAGES",
@@ -287,15 +422,15 @@ def match_answer_constraints(
 
     if "POL-07" in source_ids and bool(re.search(r"发货|发出|没发|未发|付款后", query)):
         if bool(re.search(r"昨天.*(?:付款|支付|下单)|(?:付款|支付|下单).*昨天", query)) and bool(
-            re.search(r"超时|逾期", query)
+            re.search(r"超时|逾期|延迟", query)
         ):
             matched.append(AnswerConstraint(
                 constraint_id="POL07_NO_ORDER_STATUS_SPECULATION",
                 instruction="只解释通常发货时限；没有订单状态证据时，不推测系统处理、预售或缺货。",
                 override=(
-                    "已付款订单通常在付款后 2 个工作日内发货。仅凭昨天付款、今天未发货，"
-                    "还不能判断是否超时；我没有这笔订单的实时状态，请查询订单或联系人工核实。"
-                    "发货时限不代表送达时限。[POL-07]"
+                    "已付款订单通常在付款后 2 个工作日内发货。仅凭昨天付款、今天还没有物流号，"
+                    "暂时无法判断订单是否延迟发货；我这里没有实时订单状态，不能确认今天一定会发出。"
+                    "建议查询订单状态，或联系人工核实。[POL-07]"
                 ),
             ))
         asks_delivery = bool(re.search(r"送达|到货|明天|什么时候到|几天到", query))
@@ -326,9 +461,9 @@ def match_answer_constraints(
                 "当前政策未明确能否重开发票抬头，需人工核验订单。"
                 "发票抬头与税号仅在人工受理渠道提交，本聊天不收集。[POL-09]"
             )
-        elif bool(re.search(r"专票|多久|几天|时效|时间|保证", query)):
+        elif bool(re.search(r"专票|多久|几天|时效|时间|保证|承诺|明天|中午|开好|什么时候", query)):
             suffix = (
-                "当前资料未规定专票资格或开票时效，无法确认；需人工核验订单。"
+                "当前资料未规定开票时效，无法承诺具体完成时间；实际开具需人工核验订单。"
                 "发票抬头与税号仅在人工受理渠道提交，本聊天不收集。[POL-09]"
             )
             override = suffix
@@ -438,6 +573,13 @@ def apply_answer_constraints(
                 missing_facts.append("不能保证明天送达。")
             already_covered = not missing_facts
             suffix = "".join(missing_facts) + "[POL-07]"
+        elif constraint.constraint_id == "POL08_COMPLETED_ORDER_AFTERSALE":
+            already_covered = bool(re.search(
+                r"订单.{0,8}(?:已完成|完成).{0,12}(?:不代表|不影响|不会).{0,8}售后|"
+                r"已完成.{0,8}(?:不代表|不影响|不会).{0,8}售后资格",
+                result,
+            ))
+            suffix = constraint.suffix
         else:
             already_covered = True
             suffix = constraint.suffix

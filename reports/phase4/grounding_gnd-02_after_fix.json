@@ -1,0 +1,81 @@
+{
+  "evaluated_at": "2026-12-01T04:58:20.997968+00:00",
+  "case_id": "GND-02",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "POL-02"
+  ],
+  "retrieved_document_ids": [
+    "POL-02",
+    "POL-03",
+    "POL-04",
+    "POL-06"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-02",
+      "title": "POL-02 无理由退货",
+      "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+      "distance": 0.8459939956665039
+    },
+    {
+      "source_id": "POL-03",
+      "title": "POL-03 质量换货",
+      "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+      "distance": 0.9004936218261719
+    },
+    {
+      "source_id": "POL-04",
+      "title": "POL-04 保修范围",
+      "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+      "distance": 0.9763873815536499
+    },
+    {
+      "source_id": "POL-06",
+      "title": "POL-06 退款进度",
+      "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+      "distance": 0.9904823303222656
+    }
+  ],
+  "answer": "POL-02 要求商品包装齐全且不影响再次销售；但现有规则没有说明缺少内包装会如何判定，不能仅凭拆封或缺少内包装判断是否受理。拆封本身不自动拒绝，商品状态需由人工检查；申请也不等于批准。[POL-02]",
+  "citation_ids": [
+    "POL-02"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "POL02_MISSING_PACKAGING_REQUIRES_INSPECTION",
+    "POL02_RETURN_CONDITIONS"
+  ],
+  "enforced_constraint_ids": [
+    "POL02_MISSING_PACKAGING_REQUIRES_INSPECTION"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 44,
+    "total_tokens": 44,
+    "total_latency_ms": 186.271,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 0,
+  "chat_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}
