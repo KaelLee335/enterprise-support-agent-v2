@@ -31,7 +31,7 @@ PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单
 
 本地可以从“查询订单1001”或“退款多久能到账？”开始体验；审批流程使用 `approved_demo` 状态。
 
-**本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **241 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
+**本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **243 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
 
 ## 项目架构
 
