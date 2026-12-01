@@ -1,4 +1,4 @@
-"""Offline characterization tests for known RAG grounding gaps.
+"""Offline characterization and regression tests for RAG grounding boundaries.
 
 These tests intentionally document current limits; they do not assert that an
 unrelated, conflicting, or adversarial answer is safe. They use fake models and
@@ -11,7 +11,7 @@ from support_agent.rag.answer import generate_answer_from_evidence
 from support_agent.rag.retrieval import RetrievedPolicy
 
 
-def test_unrelated_nonempty_evidence_can_still_produce_a_valid_citation():
+def test_refund_timing_gate_blocks_unrelated_nonempty_evidence():
     evidence = [RetrievedPolicy(
         "POL-07", "发货与物流", "已付款订单通常在2个工作日内发货。", 0.08
     )]
@@ -19,12 +19,13 @@ def test_unrelated_nonempty_evidence_can_still_produce_a_valid_citation():
     result = generate_answer_from_evidence(
         "退款需要多久能到账？",
         evidence=evidence,
-        chat_model=FakeListChatModel(responses=["退款通常5天到账。[POL-07]"]),
+        chat_model=FakeListChatModel(responses=[]),
     )
 
-    # Characterizes the gap: source membership is checked, semantic relevance is not.
-    assert result.citation_check_passed is True
-    assert result.citations == ["POL-07"]
+    assert result.enforced_constraint_ids == ["RAG_EXPECTED_SOURCE_MISSING"]
+    assert "暂时不能确认具体到账时间" in result.answer
+    assert result.citations == []
+    assert result.evidence == []
     assert result.unknown_citations == []
 
 

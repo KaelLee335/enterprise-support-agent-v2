@@ -28,6 +28,7 @@ def evaluate_cases(
     store: Chroma,
     embeddings: Embeddings,
     top_k: int,
+    query_vectors: list[list[float]] | None = None,
 ) -> tuple[list[dict], dict[str, int | float]]:
     """Batch-embed marked queries and compare retrieved policy IDs with the rubric."""
     if top_k < 1:
@@ -37,13 +38,19 @@ def evaluate_cases(
         raise ValueError("No evaluation cases have required_evidence labels")
 
     queries = [case["query"] for case in scored_cases]
-    vectors = embeddings.embed_documents(queries)
+    vectors = query_vectors if query_vectors is not None else embeddings.embed_documents(queries)
     if len(vectors) != len(scored_cases):
         raise ValueError("Embedding API returned a different number of query vectors")
 
     records: list[dict] = []
-    for case, vector in zip(scored_cases, vectors):
-        matches = store.similarity_search_by_vector_with_relevance_scores(vector, k=top_k)
+    for case, vector in zip(scored_cases, vectors, strict=True):
+        if hasattr(store, "search_vector_with_score"):
+            distance_matches = store.search_vector_with_score(
+                vector, k=top_k, tenant_id=case.get("tenant_id")
+            )
+            matches = [(document, 1.0 - distance) for document, distance in distance_matches]
+        else:
+            matches = store.similarity_search_by_vector_with_relevance_scores(vector, k=top_k)
         retrieved = [str(doc.metadata.get("source_id", "unknown")) for doc, _ in matches]
         score = score_retrieved_sources(case["required_evidence"], retrieved)
         records.append({
