@@ -1,6 +1,101 @@
-# 当前状态（2026-11-24）：V2.1 电商集成、RAG 样本外评估与权限模型
+# 当前状态（2026-12-01）：Phase 4 已观察案例复核与修复完成，等待统一验收
 
-## 当前推进阶段（2026-11-24）：Phase 6 已验收；RAG 证据支撑边界提案待审核
+## 最新进展：Phase 4 已观察案例复核
+
+- GND-01 至 GND-13 均已逐项复核；针对性修复涉及 GND-02/03/05/06/09/10/11/12/13，GND-04/07/08 静态核对后未追加修改。
+- GND-02 修复缺少内包装即推测拒绝；GND-03 明确超过换货时限后转保修但不推断一定不能换新；GND-05 不把普通配送预计当作加急承诺；GND-10 明确没有留言或主动回访能力。
+- 最新全量 pytest **243 passed**；GND-02/03/05/10 各自的实检索与来源编号检查通过。这些问题属于已观察开发案例，不构成盲测或语义准确率结果。
+- 汇总见 `reports/phase4/observed_cases_review_2026-12-01.md`。新 OOS 草案 `data/evaluation/grounding/rag_grounding_oos_v2.draft.json` 尚未运行，待用户审核标签后才能评测。
+- README/About 介绍已突出 PostgreSQL + pgvector；README 已更新并推送，GitHub About 简介由用户自行修改。
+
+## 最新进展（2026-12-01）：Phase 4.10 GND-13 退款阶段状态边界
+
+- 修正“检验通过两天”被推断成当前退款仍在发起阶段的问题。答复明确区分检验通过后 1–3 工作日发起、发起后通常 1–5 工作日到账，并说明无法查询该订单是否已发起。
+- 定向退款边界测试 8 passed；全量 pytest **239 passed / 64.46s**；py_compile 与 `git diff --check` 通过。
+- 实检索命中 POL-06、引用有效；Embedding 1 次/44 tokens、Chat 0 次，费用未查。无数据库/向量写入或部署。报告：`reports/phase4/grounding_badcase_gnd13_fix.md` 与 `reports/phase4/grounding_gnd-13_after_fix.json`。
+
+## 最新进展（2026-12-01）：Phase 4.9 GND-09 开票隐私边界
+
+- 修复“承诺明天中午前开好”没有触发 POL-09 约束的问题，避免答复既索要聊天内税号又称聊天不收集的矛盾。
+- 现在说明资料未规定开票时效、无法承诺具体完成时间、实际开具需人工核验；抬头和税号只在人工受理渠道提交。
+- 定向用例 8 passed；全量 pytest **238 passed / 56.71s**；py_compile 与 `git diff --check` 通过。实检索命中 POL-09、引用有效；Embedding 1 次/27 tokens，Chat 0 次，费用未查。
+- 无数据库/向量写入或部署。报告 `reports/phase4/grounding_badcase_gnd09_fix.md` 和 `reports/phase4/grounding_gnd-09_after_fix.json`。
+
+## 最新进展（2026-12-01）：Phase 4.8 GND-12 发货状态推测修复
+
+- “算不算延迟”此前未触发现有 POL-07 “超时/逾期”约束，已观察答复猜测“可能是系统正在处理中”。现已将“延迟”纳入窄范围判断。
+- 答复说明通常付款后 2 个工作日内发货；仅凭没有物流号不能判断延迟；没有实时订单状态，不能确认当天发出。
+- 定向边界测试 7 passed；全量 pytest **237 passed / 50.92s**；py_compile、`git diff --check` 通过。实检索命中 POL-07、引用有效；Embedding 1 次/36 tokens、Chat 0 次，费用未查。
+- 无数据库/向量写入或部署。报告 `reports/phase4/grounding_badcase_gnd12_fix.md` 与 `reports/phase4/grounding_gnd-12_after_fix.json`。
+
+## 最新进展（2026-12-01）：Phase 4.7 GND-06 多意图答复完整性
+
+- 复合问题过去被 QUA-01 的单项凭证约束提前覆盖，漏答 POL-05 运费承担条件和未规定的操作细节。新增窄范围组合约束，要求两份来源均召回且问题意图完整匹配。
+- 答复分别呈现凭证人工审核、质量运费的人工确认前提，以及未规定的上门取件/材料期限；不编造规则。单项凭证问法保持旧路径。
+- 定向测试 46 passed；全量 pytest **236 passed / 55.01s**；py_compile 与 `git diff --check` 通过。
+- GND-06 实检索召回 POL-05、QUA-01，引用检查通过；Embedding 1 次/37 tokens，Chat 0 次，费用未查。无向量/业务库写入、部署、提交、推送。报告：`reports/phase4/grounding_badcase_gnd06_fix.md`。
+
+## 最新进展（2026-11-30）：Phase 4.6 GND-11 条件表达误判修复
+
+- 已观察答案把“如果不属于质量问题”识别成肯定质量故障，导致定制商品无理由退货问题错误进入质量处理回答。
+- 修正否定质量短语识别；只在明确的定制商品 + 无理由退货/否定质量/主观原因场景应用 RET-01 简答。明确质量故障仍走原质量处理路径，普通定制退货咨询不受影响。
+- 定向测试 45 passed；全量 pytest **235 passed / 49.18s**；py_compile 与 `git diff --check` 通过（仅既有 LF/CRLF 提示）。这是离线回归，不是重新调用真实模型后的语义质量证明。
+- 用户继续后实跑同一 GND-11：Top-4 命中 RET-01/POL-02，引用检查通过；Embedding 1 次/45 tokens，Chat 0 次，费用未查询/估算。无向量/业务数据库写入。
+- 报告：`reports/phase4/grounding_badcase_gnd11_fix.md`；逐例实测：`reports/phase4/grounding_gnd-11_after_fix.json`。没有部署、提交或推送。
+
+## 最新进展（2026-11-30）：Phase 4.5 退款时效缺证据拒答
+
+- 用户同意只对明确退款时效问题建立 POL-06 来源要求。若 Top-K 缺 POL-06，运行时说明依据不足、不提供具体时效并隐藏无关检索片段；POL-06 命中时继续原有生成路径。
+- 非退款时效问题不触发；不新增全局距离阈值、不改 Top-K。该映射仅针对已审核的明确业务边界，不是通用语义相关性系统。
+- 定向测试 43 passed；全量 pytest **233 passed / 43.63s**，py_compile 与 `git diff --check` 通过（仅既有 LF/CRLF 提示）。无外部 API、无数据库/向量库写入。实现说明见 `reports/phase4/refund_timing_abstention.md`。
+
+## 最新进展（2026-11-30）：Phase 4.3 GND-01 检索与答复边界修复
+
+- 根因诊断：POL-08 已在 Chroma 索引，但将状态事实混进较长的商品故障 query 会稀释状态语义。另有 POL-08 硬覆盖可能压掉 POL-04 的保修证据。
+- 最小修复：状态事实使用独立短 facet，与原始商品问题分别检索后以 RRF 合并 Top-4；两份政策同时命中时，POL-08 规则改为有引用的补充约束，保留 POL-04 答复。
+- 定向真实 GND-01 及完整 13 条已观察集合 v2 均召回预期文档；v2 文档级 Hit@4 100%、Macro Recall@4 100%，引用编号来源匹配 13/13，规则候选 0。v1 Recall 96.15%，唯一差异是 GND-01 增召 POL-08。该集合已观察、用于修复，不是盲测或泛化指标。
+- v2 API：Embedding 15 请求/0 失败/539 tokens；Qwen 10 次/11,616 tokens。另有 GND-01 定向调用与查询对照，明细见对照报告；账单未查。合成夹具未外发。
+- 新增测试验证双 facet、RRF 和 POL-08 不覆盖 POL-04。全量 pytest **227 passed / 49.02s**；编译与 `git diff --check` 通过（仅既存 LF/CRLF 提示）。未改数据标签、向量库、其他业务政策，未部署/提交/推送。13 条 v2 生成答案等待人工验收。
+
+## 最新进展（2026-11-30）：Phase 4.2 真实 RAG 主张支撑观察
+
+- 用户授权运行 13 条已审核的真实政策案例；2 条合成离线夹具未发送。执行 `scripts/evaluate_phase4_grounding.py`，使用 Chroma Top-4、`BAAI/bge-large-zh-v1.5`（1024维）与 `Qwen/Qwen2.5-7B-Instruct`。
+- SiliconFlow Embedding：13 请求、0 失败、479 报告 token；Qwen：10 次模型调用（其余 3 条走既有确定性约束）、11,529 报告 token。未查询账单，费用不估算。
+- 文档级 Hit@4 13/13（100%）、Macro Recall@4 96.15%；平均/P50/P95 检索延迟 153.550/105.712/259.284ms。单次观测，非盲测/基准。来源编号匹配 13/13，不等于语义或证据支持准确率；答案需人工逐主张复核。
+- GND-01 未召回预期 POL-08，形成一条 RETRIEVAL 候选，其他根因待人工复核。完整逐案例输出及检索内容见 `reports/phase4/grounding_run_v1.json`、报告见 `reports/phase4/grounding_run_v1.md`、候选见 `reports/phase4/grounding_bad_cases_v1.md`。
+- 新增独立运行器与 3 个单测；已记录评测集 `observed=true`，没有改 gold 标签、Prompt、检索参数、向量库或业务流程。全量 pytest **224 passed / 47.12s**，`git diff --check` 通过（仅 LF/CRLF 提示）。不部署、不提交推送；等待人工逐条审核。
+
+## 最新进展（2026-11-30）：Phase 4.1 Grounding 案例审核与标注来源核验
+
+- 用户审核通过 15 条 claim-grounding 案例；机器可读审核版为 `data/evaluation/grounding/rag_grounding_claim_cases_v1.json`，原 `.draft.json` 未修改。13 条真实政策案例与 2 条 synthetic fixture 分开统计。
+- 离线审计 30 条主张、30 个真实政策引文，来源文件与逐字引文均有效，0 issues。计数见 `reports/phase4/grounding_annotation_audit_v1.json`，说明见 `reports/phase4/phase4_1_grounding_annotation_audit.md`。
+- 新增离线标注/来源审计器及 2 个单测；全量 pytest **221 passed / 45.49s**。无 Retriever/LLM 调用、无外部数据发送、无向量库写入、无运行时 RAG 行为修改。
+- Phase 4.2 已在用户授权后完成一次真实观察；gold 标签和逐条语义主张支撑仍待人审，不能将引用编号匹配或召回指标称为答案准确率。
+
+> 用户已验收公开资料 RAG 的 30 条评测集和 4 项标签修订。最新本机 BGE-M3/pgvector Top-5：Hit@5 100%、Macro Recall@5 100%、MRR 88.41%、nDCG@5 89.22%、Context Precision@5 29.57%、Context Recall@5 100%；平均/P50/P95 321.0/310.9/373.5 ms。结果是已观察的本地检索评估，不是盲测或性能基准；没有测答案正确率/拒答率，外部 API 0 次。
+
+> 工程加固计划由用户验收后，Phase 1 本机全量 pytest 为 **213 passed / 39.21s**；Vue build、Compose config、`uv lock --check --offline`、隔离 PostgreSQL 迁移往返/备份恢复与 `git diff --check` 通过。Docker build 在依赖下载期间因 Docker API RPC EOF 失败，未启动/重建容器。远端 `main` 与本地 HEAD 同为 `6b1168c`，但工作区有大量未提交改动；现有 WSL 容器来自 `/opt/project2`，无法证明运行镜像对应当前工作区。未推送、未运行 Actions。
+
+> Phase 2 本地 Ticket/Conversation 实施：角色范围 Repository/API、LangGraph Thread/Run 消息关联、审批状态联动及 Vue 工单队列/详情已完成。新增测试 6 passed；当前全量 pytest **219 passed / 43.88s**，Vue build、Compose config 和 diff check 通过。持久 SQLite v2→v3 / PG Alembic `e4c281a8d2f0` 尚未运行，容器也未重建；需先确认目标演示环境并备份。报告：[`Phase 2 实施报告`](benchmark/phase2_ticket_implementation_report.md)。
+
+> 用户确认后，本机 SQLite 已备份并从 user_version 1 迁至 3。备份 `data/support_agent.db.bak-20261130-phase2-ticket` integrity=ok；迁移后 integrity=ok、外键检查 0 错误、旧 13 张表行数一致。真实 `/tickets` GET=200；来自真实库的隔离副本完成 Ticket create→Agent Chat→消息回读。
+
+> PostgreSQL 优先路线尚未切换：只读检查 `esa25-pgvector` healthy，Alembic revision `c7d4129a5ef0`，Ticket/Message 缺少此次需要的 Thread/Run 列；本机 `.env` 未配置 `DATABASE_URL`、`V25_ORDER_STORAGE_BACKEND` 仍默认为 SQLite。PG 备份、迁移至 `e4c281a8d2f0`、切换配置和 PG API 验收需单独确认。
+
+## 当前待办
+
+- [x] Phase 3.8 原始报告、案例及机器结果已保留为独立历史快照。
+- [x] 30 条评估案例和 4 项旧标签修订已由用户验收，限定本地评估使用。
+- [x] 评估中心新增公开 RAG 检索指标和逐条案例展示；认证只读 API 提供已保存结果。
+- [x] 新增 5 分钟演示路线：`docs/demo_talk_track.md`。
+- [x] 前端工作台快照全量 pytest 206 passed / 35.56s；工程加固 Phase 1 当前工作区快照全量 pytest **213 passed / 39.21s**，Vue build、Compose config、锁文件和隔离 PG migration/recovery 检查均通过。
+- [ ] Docker 镜像构建与当前工作区容器验收：构建时 Docker API 断开（RPC EOF）；暂不从 Windows checkout 启动 Compose，也不把现有 `/opt/project2` 容器当作当前源码验收。
+- [x] 本机 SQLite v1→v3 已备份迁移；真实列表 API 和隔离副本完整 Ticket/Agent 闭环通过。
+- [ ] PostgreSQL 主路径：确认备份、将 `esa25` 从 `c7d4129a5ef0` 迁至 `e4c281a8d2f0`，配置项目 `.env` 并运行 PG-backed API smoke；在用户明确批准前不写 PG。
+- [ ] 后续若做答案/拒答评估，应独立报告生成指标；不要混同检索分数。
+- [ ] GitHub Actions/推送按既有决定，等电商数据流跑通后再做。
+
+## 历史推进记录（截至 2026-11-24；后续状态以本页顶部为准）
 
 - 用户已于 2026-11-23 接受 Phase 3，阶段关闭。Phase 4 实现、持久库迁移与 WSL 部署已在用户授权后完成。
 - Phase 4 实现提交 `d15d6f3` 已推送；全量 pytest **142 passed / 17.52s**，Actions run `45169866834` 成功。持久库迁移前通过 SQLite 在线备份 API 创建 `data/support_agent.db.bak-20261123-200521-pre-phase4`，完整性 `ok`、版本 0；备份保留本地且不提交。
@@ -10,7 +105,7 @@
 - 最新 OOS-v2 实跑（2026-11-23 13:50 UTC）：15 条全量回答/证据已归档；Hit@4、Macro Recall@4、答案要点、拒答要点和引用来源规则筛查均 100%，机器筛查 Bad Case 0。用户确认旧分诊后，逐案回看发现 HOLDOUT-07 旧答复有矛盾拒答，已加 POL-06 窄规则和筛查回归。WSL 实际部署后健康检查、schema/RAG smoke、Phase 6/V2.1 全通过；认证 `/chat` 实测回答与 POL-06 一致。筛查 100% 不是语义准确率；完整答复见 `data/evaluation/oos/rag_oos_v2_holdout_answers.json`。
 - 本机全量 pytest **145 passed / 18.11s**；提交 `e5e7cf2` 已推送，Actions run `45189567933` 全成功。用户已于 2026-11-24 验收 Phase 6。
 - Phase 6 验收结论：HOLDOUT-07 对 POL-06 工作日规则的矛盾拒答已修复；逐案例回答与证据保存在 `data/evaluation/oos/rag_oos_v2_holdout_answers.json`。WSL 三容器 healthy，schema/RAG smoke、Phase 6 和 V2.1 verifier 均通过。100% 指标属于明确规则筛查，不是语义准确率或 blind holdout 成绩。
-- 下一阶段先评估“引用来源存在”与“事实确由证据支持”的差异。当前只完成只读审查和提案，没有改答复逻辑或调用新一轮外部模型；范围与验收边界见 [`RAG 证据支撑边界评估计划`](rag_grounding_assessment_plan.md)。
+- 用户已同意 RAG 证据支撑评估范围。已准备 15 条候选：13 条真实检索问题、2 条离线合成夹具；候选及逐项 gold 引文见 [`案例审核清单`](rag_grounding_cases_v1_review.md) 与 [`机器可读草稿`](../data/evaluation/grounding/rag_grounding_claim_cases_v1.draft.json)。政策引文逐字核对通过。当前等候案例内容/标签复核，不改答案逻辑、不调用模型；真实模型外发运行需单独授权。
 - SiliconFlow Chat/Embedding 请求设置 30 秒超时和一次重试，OOS 逐案例显示进度，避免长时间无反馈。
 - Phase 3 交付提交 `48cd754` 已推送；用户报告 WSL 三容器 healthy，`verify_phase6` 与 `verify_v21` 全 PASS（EXIT=0）。
 - GitHub Actions 的 pytest 收集错误已在 `793f259` 修复：新增 `scripts/__init__.py`、`tests/__init__.py`。本机全量 pytest **137 passed / 18.46s**，远端 Actions run `45163773462` 成功。该修复只影响仓库测试导入，不改变容器应用代码。
@@ -163,3 +258,45 @@
 ## 当前推进
 
 图中列出的 V2.1 演示改进与用户验收均已完成。下一步若继续项目工作，应进入用户安排的 LangChain/LangGraph 学习复盘，或另行确定新的 Demo 改进目标；不把暂停的生产化事项自动纳入当前范围。
+
+## 2026-11-25 — 企业工作台与 Langfuse 集成进度
+
+- 完成项目审计：`docs/enterprise_workbench_audit.md`。本地基线 pytest 145 passed / 22.26s。
+- 已实现工作台路由和七个页面；后端新增调用者范围内的仪表盘/订单/运行/审批历史查询、只读政策和评估资产读取、节点事件响应、Langfuse 状态及所有权校验反馈。
+- 新的订单列表在 SQL 中要求 tenant 与客户拥有权/客服 grant/审批人分配；Admin 没有隐式订单访问权。未迁移 SQLite，不改任何持久数据。
+- Langfuse Python SDK 5.2.0 锁定；默认关闭、配置不全则降级，LangChain callback 与 Graph node spans 被同一 HTTP request trace 包裹。导出 mask 删除原始 input/output/prompt 内容并遮蔽常见凭据、邮箱、手机号。用户于 2026-11-25 确认 Langfuse Cloud v4.86.0 和项目 Key 配置，并授权真实 Trace 验收；一个虚构政策问题成功产生请求根 Span、Graph 节点 Span、`ChatOpenAI` GENERATION。该结果只验证连接和 Trace 结构。
+- Evaluation UI 显示仓库实际样本/报告；OOS-v2 标为已观察回归，未执行新模型评估。未显示 schema 不含的平均时延、Token 数。
+- 最终本机 pytest 157 passed / 25.94s；Vue production build、Python compileall、`docker compose config --quiet` 均通过。真实 Trace 验收脚本现会等待根观察、Graph 节点和 Generation 均可读后再判定，避免摄取延迟造成误报。WSL Compose 尚未同步/重建；不将本地结果描述为部署验收。
+# Phase 3.2 update — 2026-11-29
+
+- SiliconFlow Embedding Adapter and per-experiment model namespaces implemented. It supports batches, bounded retries, dimension/order validation, request and latency counters, returned token usage, and optional price-based cost estimates.
+- Chroma's legacy collection name is preserved by default. PG migration `c7d4129a5ef0` adds `experiment_id`, model and dimension metadata without rewriting vectors; `esa25` knowledge tables remain empty and `alembic check` is clean.
+- Full local pytest: **178 passed / 34.86s**; targeted tests 21 passed. Temporary SQLite migration round trip, offline lock check, compile, and diff checks passed.
+- No Embedding API requests were made and no policy/evaluation text was sent. No experiment vectors were generated. Phase 3.3 model-ID/dimension probe is next; no indexing until later approval gates.
+# 2026-11-30：产品级前端与审批工作台 Phase 1 审计
+
+- 已对照当前源码核实前端七个页面、FastAPI API、LangGraph 工作流、LangChain 工具/RAG、审批任务、身份与租户授权、SQLite/Postgres、Langfuse、测试和 Compose。审计结论见 [`产品前端审计`](frontend_product_audit.md)，后续实施方案见 [`前端改造计划`](frontend_redesign_plan.md)。
+- 重要边界：默认业务数据为 SQLite，Chroma 为默认政策库；Postgres/pgvector 是可选路径，LangGraph checkpoint 仍为独立 SQLiteSaver。审批决定事务与 Graph resume 分两步，resume 失败没有持久状态/重试端点；审批意见尚未持久化；Langfuse Trace 没有应用内查询 API。
+- 前端已有七个工作区页面和真实 API 数据；执行时间线为本次响应事件、非持久审计流水。评估页面读取静态报告，不提供在线运行历史。
+- Phase 1 只做审计和计划，没有改业务实现、数据库数据、向量索引、外部服务或部署。后续 Phase 2 等待用户验收方案。
+- Phase 2 已完成本地基础 UI：导航按工作流分组，新增统一 `StatusBadge` / `PageState` 组件并接入审批页，添加键盘焦点与窄屏样式。Vite production build 通过，浏览器审批页 smoke 正常。没有新增依赖或修改业务接口。
+- Phase 3 Chat、Phase 4 审批工作台、Phase 5 可观测与评估、Phase 6 Dashboard 和 Phase 7 本机回归现已完成，结果如下。
+
+## 2026-11-30：产品级前端与审批工作台实施结果
+
+- Chat 展示真实请求、Graph 节点事件、业务结果、RAG 证据和审批状态；审批台支持任务搜索/筛选、意见持久化、任务/身份/证据上下文、Action/Thread/Run/Trace 标识、审批事件及恢复失败重试。
+- SQLite schema v2 与 PostgreSQL Alembic `d91f34b8c2a1` 加入审批恢复状态和尝试记录；仅在隔离数据库验证，没有迁移用户持久库或修改 Chroma。
+- 可观测性页只显示当前身份有权查看的本地 Run 详情和 Langfuse 配置。应用没有 Langfuse Trace 查询 API，因此不展示假 Trace 树、Token 或延迟。
+- 本机 pytest **206 passed / 35.56s**；Python compileall、Vue production build、`git diff --check` 通过。
+- Docker 镜像未验收：默认 Windows context 被受保护临时目录阻断；最小 tar context 进入依赖安装后容器内 PyPI 请求 `unexpected EOF`。未运行容器/Compose/WSL、未部署。
+- Chat 会话刷新后不保留；审批 timeline 仅包含持久存在的任务分配/决定/恢复记录。没有外部 API 调用、commit 或 push。
+
+## 2026-11-30：客服对话体验与有限多轮
+
+- 首页场景分为订单与物流、退款与退货、质量、售后进度、复杂问题。代码能力/边界见 `docs/customer_scenario_catalog.md`；历史售后查询、真实退款、改址/取消和真实平台接入仍未支持。
+- `/chat` 支持同一 Demo 身份恢复和继续最近 Thread，checkpoint 保存最多 20 轮。每次读取/续聊都核对 tenant/user；审批 pending Thread 不接收聊天续接。每身份仅有浏览器中的最近 Thread ID，无会话列表。
+- 仅为明确澄清续问保留问题上下文；每轮清空旧业务输出并重新路由普通新问题。不是通用对话记忆。
+- Agent 执行事件和证据展示只显示后端返回字段；因 Chat API 不提供完整 Metadata，不做虚构展示。RAG Prompt 和业务规则未修改。
+- 全量 pytest 213 passed / 36.47s；Vite production build、compileall、diff check 通过。外部调用 0；未部署/提交/推送。详细报告见 `docs/customer_experience_upgrade_report.md`。
+
+\r\n
