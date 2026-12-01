@@ -11,15 +11,15 @@
 
 **技术栈：** Python 3.12 · FastAPI · PostgreSQL 16 · SQLAlchemy 2 · Alembic · pgvector · LangChain · LangGraph · Chroma · Langfuse · SQLite（本地演示与 Checkpoint）· Vue 3 · Vite · Docker Compose
 
-## V2.5 数据层演进
+## PostgreSQL 与 pgvector
 
 PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单、审批和运行记录使用 SQLAlchemy 2.x、Alembic 与带租户约束的 Repository；pgvector 用于隔离的政策向量实验和检索对照。现有 Chroma 集合保留为演示默认 RAG 后端，LangGraph checkpoint 仍由 SQLiteSaver 管理。SQLite/Chroma 中既有数据保持独立，不会被实验索引覆盖。
 
-迁移说明、当前边界和本机验证命令见 [`Phase 1 PostgreSQL 实施记录`](docs/phase1_postgres_foundation.md)。不要对正在使用的 SQLite/Chroma 数据执行迁移命令；此阶段仅对隔离的 PostgreSQL 开发库使用 Alembic。
+业务数据模型、迁移和验证记录见 [`PostgreSQL 实施记录`](docs/phase1_postgres_foundation.md)。
 
 ## 业务流程与演示
 
-**Vue 工作台 → FastAPI 身份与租户校验 → LangGraph → SQLite 订单 / Chroma 政策 RAG / 模拟物流 / 审批中断 → 答复与运行记录**
+**Vue 工作台 → FastAPI 身份与租户校验 → LangGraph → PostgreSQL 订单与工单 / Chroma 政策 RAG / 模拟物流 / 审批中断 → 答复与运行记录**
 
 | 功能 | 演示内容 |
 |---|---|
@@ -29,7 +29,7 @@ PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单
 | 工作台与评估 | 按当前身份展示订单、运行记录、开发集和已观察的 OOS 结果 |
 | 可观测性 | 本地运行记录；启用 Langfuse 后查看请求、Graph 节点和模型调用 |
 
-本地可以从“查询订单1001”或“退款多久能到账？”开始体验；审批流程使用 `approved_demo` 状态。订单、身份和物流均为虚构演示数据。
+本地可以从“查询订单1001”或“退款多久能到账？”开始体验；审批流程使用 `approved_demo` 状态。
 
 **本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **241 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
 
@@ -56,7 +56,7 @@ flowchart LR
   G --> F --> V --> U
 ```
 
-Vue 通过本地 FastAPI 调用后端；模型 Key 存放在后端 `.env`。Customer 查询本人订单，Service 需客户授权，Approver 处理分配任务，Admin 管理范围受租户约束。退款审批只记录 `approved_demo`，不调用外部电商平台执行退款。
+Vue 通过本地 FastAPI 调用后端；模型 Key 存放在后端 `.env`。Customer 查询本人订单，Service 需客户授权，Approver 处理分配任务，Admin 管理范围受租户约束。退款审批记录为 `approved_demo`。
 
 ## 本地运行
 
@@ -68,7 +68,7 @@ uv run --locked uvicorn support_agent.main:app --reload --app-dir src
 
 直接在本机运行 API 时，还需在两个终端分别启动模拟物流服务（8091）和 MockShop API（8092）：`uv run --locked uvicorn support_agent.mock_logistics:app --host 127.0.0.1 --port 8091 --app-dir src`、`uv run --locked uvicorn support_agent.mock_shop_api:app --host 127.0.0.1 --port 8092 --app-dir src`。Docker Compose 会自动启动这两个 mock 服务并连接 Agent。
 
-如果本机 pip 默认镜像返回 HTTP 403（例如 TUNA simple 页面对 pip 的 User-Agent 拒绝），可仅对本次安装覆盖镜像，不必改全局 pip 配置：
+如果本机 pip 镜像不可用，可切换到可访问的镜像源：
 
 ```powershell
 python -m pip install -i https://mirrors.aliyun.com/pypi/simple uv==0.11.11
@@ -91,7 +91,7 @@ uv sync --locked --extra dev --default-index https://mirrors.aliyun.com/pypi/sim
 
 请求使用 `Authorization: Bearer demo-a-local-token`。令牌映射主体，服务端从 SQLite 租户成员记录读取角色和客户绑定；权限由数据库查询和 API 共同校验。
 
-SQLite 默认写入 `data/support_agent.db`。删除该文件会重建演示数据库；它是本地运行数据，不应提交到 Git。
+SQLite Checkpoint 默认写入 `data/checkpoints.sqlite`；本地 SQLite 业务示例数据库位于 `data/support_agent.db`。
 
 ### Vue 演示前端
 
@@ -114,7 +114,7 @@ npm run dev
 5. 输入“帮我给订单1001申请退款”，然后切换到审批人处理待办。
 6. 在售后演示面板检查订单 `2003` 或 `2006` 的资格并创建模拟申请。
 
-5 分钟讲解路线见 [`项目演示讲解稿`](docs/demo_talk_track.md)。完整启动步骤见 [`演示指南`](docs/demo_runbook.md)。所有订单、身份和物流信息均为虚构样例；审批流程不会调用真实退款接口。运行配置的政策问答会请求对应模型服务。
+5 分钟讲解路线见 [`项目演示讲解稿`](docs/demo_talk_track.md)。完整启动步骤见 [`演示指南`](docs/demo_runbook.md)。运行政策问答时会请求配置的模型服务。
 
 接口和评估口径见 [`API 参考`](docs/api_reference_v2_1.md)、[`评估记录`](docs/evaluation_v2_1.md)、[`架构图`](ARCHITECTURE.md)。
 
@@ -126,7 +126,7 @@ uv run --locked pytest
 
 ## 政策检索（阶段 2）
 
-复制 `.env.example` 为 `.env`，设置 `SILICONFLOW_API_KEY`。Docker Compose 部署时还要将 `PROJECT_DATA_DIR` 设为本机已存在的数据目录，例如 `./data`。密钥保存在本机 `.env`，不要提交到 Git。然后在项目虚拟环境运行：
+复制 `.env.example` 为 `.env`，设置 `SILICONFLOW_API_KEY`。Docker Compose 部署时还要将 `PROJECT_DATA_DIR` 设为本机数据目录，例如 `./data`。然后在项目虚拟环境运行：
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -141,7 +141,7 @@ python scripts/ask_policy.py "定制商品出现质量问题怎么办？"
 
 ## 人工审批（阶段 4）
 
-退款请求会暂停并保存在 `data/checkpoints.sqlite`，同时建立包含 tenant、requester、actor 和 approver 的 SQLite 审批任务。只有分配的审批人能查看和决定；请求人自批会在建任务前被拒绝。决定只更新 `approved_demo` 演示状态。
+退款请求会暂停并保存在 `data/checkpoints.sqlite`，同时建立包含 tenant、requester、actor 和 approver 的审批任务。只有分配的审批人能查看和决定；请求人自批会在建任务前被拒绝。决定更新 `approved_demo` 状态。
 
 ### 本地模拟物流 API
 
@@ -220,5 +220,3 @@ Vue 工作台现含 Dashboard、智能客服、订单、人工审批、RAG 知�
 Langfuse 使用 Python SDK v5 和 LangChain CallbackHandler，默认关闭。启用时在后端 `.env` 设置 `LANGFUSE_ENABLED=true`、`LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` 和 `LANGFUSE_BASE_URL`；密钥只由后端读取。已用合成政策问题验证 Cloud Trace，包含请求、Graph 节点和 `ChatOpenAI` Generation。
 
 评估页面读取仓库中的开发集、报告和 OOS 回归文件；这些数据集分开展示。评估口径、观测字段和工作台结构见 [`评估与可观测性说明`](docs/evaluation_and_observability.md) 和 [`工作台指南`](docs/enterprise_workbench_guide.md)。
-
-本机验证记录：后端全量测试 **157 passed**，Vue 生产构建、Python compileall 与 Compose 静态配置通过；Langfuse 合成 Trace 验收通过。当前工作台版本尚未部署到 WSL；此前 WSL 验收对应 2026-11-23 的部署版本。
