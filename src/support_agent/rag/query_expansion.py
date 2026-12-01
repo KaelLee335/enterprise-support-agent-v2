@@ -20,3 +20,20 @@ def build_policy_retrieval_query(question: str) -> str:
             "退换货寄回运费承担 人工指引"
         )
     return question
+
+
+def build_policy_retrieval_queries(question: str) -> list[str]:
+    """Build narrowly scoped query facets for a known cross-policy question.
+
+    The original user wording retrieves the product/warranty rule. A separate,
+    short status facet retrieves POL-08 without diluting either semantic query.
+    Results are fused by rank in the retrieval layer.
+    """
+    completed_order = bool(re.search(r"已完成|标成完成|标为完成|完成状态|订单完成", question))
+    aftersale_intent = bool(re.search(r"售后|保修|退货|退款|换货|申请", question))
+    if completed_order and aftersale_intent:
+        return [
+            question,
+            "已完成仅表示订单流程完成，不代表失去符合政策的售后资格。",
+        ]
+    return [build_policy_retrieval_query(question)]

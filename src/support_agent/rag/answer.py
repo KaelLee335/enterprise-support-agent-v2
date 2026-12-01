@@ -96,6 +96,23 @@ def generate_answer_from_evidence(
         )
 
     source_ids = {item.source_id for item in evidence}
+    expected_sources = _required_policy_sources(question)
+    missing_sources = sorted(expected_sources - source_ids)
+    if missing_sources:
+        return PolicyAnswer(
+            answer=(
+                "我这次没有检索到退款时效对应的政策依据，暂时不能确认具体到账时间。"
+                "你可以稍后再问一次，或联系人工核实。"
+            ),
+            # Retrieved but out-of-scope material is not presented as supporting evidence.
+            evidence=[],
+            citations=[],
+            unknown_citations=[],
+            citation_check_passed=False,
+            constraint_ids=["RAG_EXPECTED_SOURCE_MISSING"],
+            enforced_constraint_ids=["RAG_EXPECTED_SOURCE_MISSING"],
+            conflicts_detected=[],
+        )
     conflicts = find_explicit_evidence_conflicts(evidence, question=question)
     if conflicts:
         conflict_sources = list(dict.fromkeys(
@@ -170,6 +187,14 @@ def generate_answer_from_evidence(
         enforced_constraint_ids=enforced_constraint_ids,
         conflicts_detected=[],
     )
+
+
+def _required_policy_sources(question: str) -> set[str]:
+    """Return manually reviewed source requirements for a narrow explicit topic."""
+    asks_refund_timing = bool(re.search(r"退款|退钱|款项退回", question)) and bool(
+        re.search(r"到账|几天|多久|多长时间|什么时候|工作日|时效|时间", question)
+    )
+    return {"POL-06"} if asks_refund_timing else set()
 
 
 def _needs_return_clarification(question: str) -> bool:
