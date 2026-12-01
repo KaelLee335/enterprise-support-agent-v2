@@ -286,6 +286,24 @@ def test_after_exchange_window_explains_warranty_without_claiming_exchange_impos
     assert set(result.citations) == {"POL-03", "POL-04"}
 
 
+def test_expedited_shipping_has_no_unsupported_delivery_window():
+    result = generate_answer_from_evidence(
+        "我下单选了加急，物流显示刚发出，能保证周五前送到吗？",
+        evidence=[RetrievedPolicy(
+            "POL-07", "发货与物流",
+            "已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。",
+            0.1,
+        )],
+        chat_model=FakeListChatModel(responses=[]),
+    )
+
+    assert "没有规定加急订单的配送时效" in result.answer
+    assert "不能确认周五前送达" in result.answer
+    assert "一般已发货订单预计 3 至 5 个自然日送达" in result.answer
+    assert "这不是加急服务承诺" in result.answer
+    assert result.citations == ["POL-07"]
+
+
 def test_refund_workday_answer_directly_states_holiday_exclusion():
     evidence = [RetrievedPolicy(
         "POL-06", "退款进度", "工作日不含周末及法定节假日。", 0.1

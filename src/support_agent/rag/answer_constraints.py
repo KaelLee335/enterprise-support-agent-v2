@@ -94,6 +94,24 @@ def match_answer_constraints(
             ),
         ))
 
+    if (
+        "POL-07" in source_ids
+        and bool(re.search(r"加急|特快|急件", query))
+        and bool(re.search(r"保证|周五|明天|几天|送到|送达", query))
+    ):
+        matched.append(AnswerConstraint(
+            constraint_id="POL07_EXPEDITED_DELIVERY_UNSPECIFIED",
+            instruction=(
+                "POL-07 只给出一般已发货订单预计 3 至 5 个自然日送达；没有加急服务时效。"
+                "不得把一般预计直接套用到加急订单，也不得保证指定日期送达。"
+            ),
+            override=(
+                "POL-07 没有规定加急订单的配送时效，因此我不能确认周五前送达。"
+                "一般已发货订单预计 3 至 5 个自然日送达，但这不是加急服务承诺；"
+                "模拟物流也没有实时快递轨迹。请向人工核实加急服务的具体安排。[POL-07]"
+            ),
+        ))
+
     liquid_damage = bool(re.search(r"进水|进液|液体|液体损坏", query))
     asks_warranty = bool(re.search(r"保修|质保|免费维修|免费修", query))
     asks_shipping = bool(re.search(r"运费|邮费|寄回|邮寄", query))

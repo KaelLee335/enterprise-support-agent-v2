@@ -1,0 +1,81 @@
+{
+  "evaluated_at": "2026-12-01T11:47:19.848449+00:00",
+  "case_id": "GND-05",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "POL-07"
+  ],
+  "retrieved_document_ids": [
+    "POL-07",
+    "POL-06",
+    "POL-09",
+    "POL-03"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-07",
+      "title": "POL-07 发货与物流",
+      "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+      "distance": 0.9007898569107056
+    },
+    {
+      "source_id": "POL-06",
+      "title": "POL-06 退款进度",
+      "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+      "distance": 1.0486245155334473
+    },
+    {
+      "source_id": "POL-09",
+      "title": "POL-09 发票服务",
+      "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+      "distance": 1.0834041833877563
+    },
+    {
+      "source_id": "POL-03",
+      "title": "POL-03 质量换货",
+      "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+      "distance": 1.1040455102920532
+    }
+  ],
+  "answer": "POL-07 没有规定加急订单的配送时效，因此我不能确认周五前送达。一般已发货订单预计 3 至 5 个自然日送达，但这不是加急服务承诺；模拟物流也没有实时快递轨迹。请向人工核实加急服务的具体安排。[POL-07]",
+  "citation_ids": [
+    "POL-07"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "POL07_EXPEDITED_DELIVERY_UNSPECIFIED",
+    "POL07_SHIPMENT_WINDOW"
+  ],
+  "enforced_constraint_ids": [
+    "POL07_EXPEDITED_DELIVERY_UNSPECIFIED"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 28,
+    "total_tokens": 28,
+    "total_latency_ms": 266.988,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 0,
+  "chat_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}
