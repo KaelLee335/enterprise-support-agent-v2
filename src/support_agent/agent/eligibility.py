@@ -25,7 +25,7 @@ from typing import Any
 RETURN_WITHOUT_REASON_DAYS = 7
 QUALITY_CLAIM_DAYS = 15
 
-_DAYS_AFTER_RECEIPT = re.compile(r"签收(?:后|已|已经|了)?\s*(\d{1,3})\s*(?:天|日)")
+_DAYS_AFTER_RECEIPT = re.compile(r"签收(?:后|已|已经|了)?\s*(?:第)?\s*(\d{1,3})\s*(?:天|日)")
 _DAYS_BEFORE_RECEIPT = re.compile(r"(\d{1,3})\s*(?:天|日)\s*(?:前|之前)?\s*签收")
 _QUALITY_TOPIC = re.compile(r"质量|坏了|损坏|故障|瑕疵|不能用")
 _QUALITY_DENIED = re.compile(
@@ -232,6 +232,19 @@ def describe_days_conflict(assessment: dict[str, Any]) -> str:
     )
 
 
+def _receipt_source_phrase(assessment: dict[str, Any]) -> str:
+    """Say where the day count came from instead of always claiming the order record.
+
+    The window is computed from either the order's ``received_date`` or the customer's own
+    stated days. Writing "按订单记录" over a customer-reported number attributes a fact to
+    a record that was never consulted — the same kind of unbacked claim the disclosure
+    sentences exist to prevent.
+    """
+    if assessment.get("days_source") == "order.received_date":
+        return "按订单记录"
+    return "按您提供的签收天数"
+
+
 def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     """A sentence for a closed quality window that the answer failed to mention.
 
@@ -253,6 +266,31 @@ def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     if "15日" in folded:
         return ""
     return (
-        f"按订单记录，签收 {days} 日已超过 15 日质量售后窗口；"
+        f"{_receipt_source_phrase(assessment)}，签收 {days} 日已超过 15 日质量售后窗口；"
         "QUA-01 只规定 15 日内可以提交申请，窗口外的处理方式需联系人工确认。"
+    )
+
+
+def describe_open_window(assessment: dict[str, Any], answer: str) -> str:
+    """A sentence for an open quality window that the answer failed to mention.
+
+    Mirror of ``describe_window_gap``. The answer can correctly say "you can submit a
+    quality claim" while never naming the window that makes it true, which leaves the
+    customer unable to tell whether the channel is time-limited at all. Same gate as the
+    closed-window sentence: only when the customer actually asked about quality, the
+    window is open, and the prose does not already carry the 15-day figure.
+    """
+    if assessment.get("quality_claim_within_window") is not True:
+        return ""
+    if assessment.get("evidence_required") is not True:
+        return ""
+    days = assessment.get("days_since_received")
+    if days is None:
+        return ""
+    folded = answer.replace(" ", "").replace("天", "日")
+    if "15日" in folded:
+        return ""
+    return (
+        f"{_receipt_source_phrase(assessment)}，签收 {days} 日仍在 15 日质量售后窗口内；"
+        "QUA-01 规定 15 日内可以提交质量售后申请，需提供质量问题凭证并由人工审核。"
     )

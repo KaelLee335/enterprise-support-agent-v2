@@ -16,6 +16,7 @@ from support_agent.agent.eligibility import (
     assess_aftersale,
     describe_assessment,
     describe_days_conflict,
+    describe_open_window,
     describe_window_gap,
 )
 from support_agent.rag.answer import create_siliconflow_chat_model, generate_answer_from_evidence
@@ -589,6 +590,7 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
     notes = [
         describe_days_conflict(assessment),
         describe_window_gap(assessment, result.answer),
+        describe_open_window(assessment, result.answer),
     ]
     notes = [note for note in notes if note]
     answer = "\n\n".join([*notes, result.answer]) if notes else result.answer

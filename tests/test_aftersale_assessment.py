@@ -7,6 +7,7 @@ from support_agent.agent.eligibility import (
     assess_aftersale,
     describe_assessment,
     describe_days_conflict,
+    describe_open_window,
     describe_window_gap,
     parse_days_from_question,
 )
@@ -78,6 +79,13 @@ def test_days_before_receipt_phrasing_is_understood():
     assert parse_days_from_question("10天前签收的，能退吗") == 10
     assert parse_days_from_question("已经签收 10 天") == 10
     assert parse_days_from_question("签收后我不喜欢") is None
+    # "签收第 N 天" is the ordinary way to say this in Chinese; without the ordinal every
+    # window came back unknown and the whole eligibility block silently went null.
+    assert parse_days_from_question("普通商品签收第12天发现质量问题") == 12
+    assert parse_days_from_question("定制商品签收第15天发现质量问题，可以申请售后吗") == 15
+    assert parse_days_from_question("已经签收第15天") == 15
+    assert parse_days_from_question("签收后第3天") == 3
+    assert parse_days_from_question("签收第 15 天") == 15
 
 
 def test_order_record_wins_over_the_customers_claim():
@@ -272,3 +280,75 @@ def test_no_window_sentence_for_an_open_window_or_a_non_quality_question():
     )
     assert describe_window_gap(open_window, "请提供凭证。") == ""
     assert describe_window_gap(return_only, "定制商品不适用无理由退货。") == ""
+
+
+def test_open_window_is_stated_when_the_answer_never_names_it():
+    assessment = assess_aftersale(
+        _order(received_date=(TODAY - timedelta(days=5)).isoformat()),
+        "定制商品签收5天，有质量问题可以退款吗",
+        today=TODAY,
+    )
+    note = describe_open_window(assessment, "可以提交质量售后申请，请提供质量问题的凭证。[QUA-01]")
+    assert "仍在 15 日质量售后窗口内" in note
+    assert "签收 5 日" in note
+    # The policy sentence has to carry the limit itself, not only the verdict.
+    assert "15 日内可以提交质量售后申请" in note
+
+
+def test_open_window_sentence_is_not_repeated_when_the_answer_already_names_it():
+    assessment = assess_aftersale(
+        _order(received_date=(TODAY - timedelta(days=5)).isoformat()),
+        "有质量问题，签收5天",
+        today=TODAY,
+    )
+    assert describe_open_window(assessment, "签收后15日内可以提交质量售后申请。[QUA-01]") == ""
+    # "5 天" written as an Arabic day count must fold the same way as "15日".
+    assert describe_open_window(assessment, "你还在15天的窗口内。[QUA-01]") == ""
+
+
+def test_open_window_sentence_needs_a_quality_question_and_a_known_receipt_date():
+    no_receipt = assess_aftersale(_order(received_date=None), "有质量问题，怎么处理", today=TODAY)
+    return_only = assess_aftersale(
+        _order(is_customized=True, received_date=(TODAY - timedelta(days=3)).isoformat()),
+        "定制商品签收后我不喜欢，可以七天无理由退货吗",
+        today=TODAY,
+    )
+    closed = assess_aftersale(
+        _order(received_date=(TODAY - timedelta(days=33)).isoformat()),
+        "有质量问题，签收33天",
+        today=TODAY,
+    )
+    assert describe_open_window(no_receipt, "请描述具体问题。") == ""
+    assert describe_open_window(return_only, "定制商品不适用无理由退货。") == ""
+    # A closed window belongs to describe_window_gap, never to this sentence.
+    assert describe_open_window(closed, "可以提交申请。") == ""
+
+
+def test_window_sentences_name_the_same_source_the_window_was_computed_from():
+    # Receipt date from the order: the sentence may cite the order record.
+    from_order = assess_aftersale(
+        _order(received_date=(TODAY - timedelta(days=5)).isoformat()),
+        "有质量问题，签收5天",
+        today=TODAY,
+    )
+    # No order at all: the day count is the customer's own statement, so the sentence
+    # must not attribute it to an order record that was never consulted.
+    from_customer = assess_aftersale(
+        _order(received_date=None),
+        "我买的普通商品签收3天，有质量问题可以退吗",
+        today=TODAY,
+    )
+    assert from_customer["days_source"] == "question.stated_days"
+    assert describe_open_window(from_order, "可以提交申请。").startswith("按订单记录")
+    customer_note = describe_open_window(from_customer, "可以提交申请。")
+    assert customer_note.startswith("按您提供的签收天数")
+    assert "订单记录" not in customer_note
+    # The closed-window sentence had the same false attribution and is fixed with it.
+    closed = assess_aftersale(
+        _order(received_date=None),
+        "我买的普通商品签收30天，有质量问题还能退吗",
+        today=TODAY,
+    )
+    gap = describe_window_gap(closed, "可以提交申请。")
+    assert gap.startswith("按您提供的签收天数"), gap
+    assert "订单记录" not in gap

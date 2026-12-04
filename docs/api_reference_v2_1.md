@@ -67,6 +67,7 @@ Ticket 数据由当前身份授权范围决定，客户端不能指定 `tenant_i
 | `GET /tickets?status=` | 查询工单队列 | 客户本人、客服授权客户、被分配审批人的关联线程；管理员不自动看到业务工单 |
 | `GET /tickets/metrics` | 票据运营指标：状态分布、未结时长、首响时长 | 与 `GET /tickets` 同一可见范围；该路由必须先于 `/tickets/{ticket_id}` 注册，否则 `metrics` 会被当成工单号 |
 | `GET /tickets/{ticket_id}` | 查看工单和消息 | 越租户/越归属统一 404 |
+| `GET /tickets/{ticket_id}/runs` | 把每条消息上的 `run_id` 解析成 Agent Run，并给出四种关联判定与三个核对布尔 | 工单本身必须有读权限；运行的可打开性再按 `GET /agent-runs/{run_id}` 的同一口径判一次 |
 | `POST /tickets/{ticket_id}/messages` | 写入客户/客服消息 | 仅客户和客服，关闭工单拒绝写入 |
 | `PATCH /tickets/{ticket_id}/status` | 转移工单状态 | 仅客服，服务端校验状态转移表 |
 | `POST /chat`（可选 `ticket_id`） | 把 Agent Thread 绑定工单并记录每轮消息、Run ID 与答复 | Ticket ACL 在每次请求重新执行；同一获授权 Ticket 可由客户与获授权客服继续 |
@@ -82,6 +83,29 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 - **`open_age`**：只对 `open` / `in_progress` / `waiting_customer` / `waiting_approval` 计算 `now - created_at`；`resolved` / `closed` 不进这个分母。`created_at` 在未来（坏数据）按 0 处理，不产生负时长。`oldest_ticket_id` 给最老的那条。
 - **`first_response`**：客户首条消息 → 该票据第一条 `service` / `agent` 消息。**未回复的工单只计数、不进均值**——把 0 混进平均会让积压看起来更快。有回应但没有客户消息（或回应早于客户消息）的记为 `unmeasurable`，同样不进均值。
 - 时长为 `null` 表示该组没有样本，不是 0 秒。`avg_seconds` / `median_seconds` / `max_seconds` 均为秒。
+
+### `/tickets/{ticket_id}/runs` 的判定（P2.3）
+
+票据消息上的 `run_id` 只是一个**关联声明**，不是证据：只有当它能解析到 `agent_runs` 里的一行、并且当前调用方有权打开那个运行时，才说明这条消息确实由某次运行产生。接口返回 `ticket_id`、`verdict`、`messages`、`runs`、`foreign_run_ids`、`missing_run_ids`、`links`，实现见 `src/support_agent/ticket_runs.py`（纯函数，可离线测）。
+
+每条消息落进且只落进一种 `links[].linkage`：
+
+| `linkage` | 含义 |
+|---|---|
+| `linked` | 运行存在，且当前调用方能打开 |
+| `foreign_run` | 运行存在，但属于同租户的另一个用户。客服读客户工单就是这个情形——**工单可见、客户的运行不可见**；报成 missing 会让人去找一个根本不存在的运行 |
+| `missing_run` | 消息带 `run_id`，但同租户内查不到行（演示运行被删、或导入消息的编号来自别的环境）。编号指向空处，必须暴露而不是丢弃 |
+| `unlinked` | 消息没有 `run_id`（导入语料、人工补录） |
+
+`verdict` 是三个独立布尔，**不能压成一个 ok**：
+
+- `checked`：到底有没有编号可核对。没有它，一条全无 `run_id` 的导入票据会返回 `resolvable=true`、读起来像「已核对通过」，实际什么都没核对。
+- `resolvable`：所有 `run_id` 都指向真实行。
+- `openable`：这些运行调用方都能打开。客服通常得到 `resolvable=true` + `openable=false`，这是正确结果，不是缺陷。
+
+只有 `linked` 的运行会带元数据（`runs[]`，含 `message_count`）；`foreign_run` 只出现在 `foreign_run_ids` 里，不给状态字段——两个端点一套口径胜过两套细微不同的口径。同一轮对话的问答两条消息共用一个 `run_id`，`runs[]` 按 `run_id` 去重并按 `started_at` 排序，因此 `messages.with_run=2` 可能只对应 `runs` 里的一条。
+
+真机核对（演示库，同一工单）：客户身份 `checked/resolvable/openable` 全 true、`by_linkage.linked=2`、`runs=1`；同一工单换客服身份读，`openable=false`、`by_linkage.foreign_run=2`、`runs=[]`、`foreign_run_ids` 里正是该 run，而 `GET /agent-runs/{run_id}` 对客服同样 404。导入语料票据（如 `TKT-DEMO-0001`）为 `checked=false`、`unlinked=4`。
 
 ### `/chat` 响应里的可核对判定
 
@@ -100,7 +124,11 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 
 **`null` 不等于 `false`**：两个结构里的布尔字段为 `null` 时表示「这一轮无法判定」，例如纯政策问题既没有授权也没有拒绝、订单没有签收日期、本轮没人问质量问题。把 `null` 当 `false` 会把「没测到」误记成「答错」，外部评测项目（`D:\evaluation`）就靠这条区分来统计可观测覆盖率。
 
-两处确定性披露：客户自述签收天数与订单记录相差超过 1 天时，答复开头必须同时点出两个天数与订单号；15 天质量窗口已关闭而模型散文未提时，追加一句说明已超过窗口。这两句由 `eligibility.describe_days_conflict` / `describe_window_gap` 生成并前置，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这两点。
+三处确定性披露：客户自述签收天数与订单记录相差超过 1 天时，答复开头必须同时点出两个天数与订单号；15 天质量窗口已关闭而模型散文未提时，追加一句说明已超过窗口；窗口在期内而散文未提 15 日时，同样追加一句说明仍在窗口内。三句分别由 `eligibility.describe_days_conflict` / `describe_window_gap` / `describe_open_window` 生成并前置，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这些点。
+
+两句窗口说明的**归因跟随计算来源**：签收天数来自订单记录时写「按订单记录」，来自客户自述时写「按您提供的签收天数」。原始实现一律写「按订单记录」，在没有订单号的问题上等于把客户自己的说法记到一份从未查过的记录头上——和披露句本身要防的「无依据断言」是同一类错误。
+
+天数解析接受「签收 12 天」「签收第 12 天」「签收后第 3 天」「12 天前签收」等写法。**「第」字曾被漏掉**，`签收第12天` 解析为 `null`，资格判断整块变成 `null` 且不报错——外部评测里有 2 条案例就是这个原因（不是模型漏写窗口，是窗口从来没被算出来）。中文数字（「签收第十二天」）仍不支持。
 
 ### 演练模式（`dry_run`）
 

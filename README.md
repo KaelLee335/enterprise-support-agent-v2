@@ -165,6 +165,8 @@ RAG 评估报告、答复样例和 Bad Case 记录见 [`评估记录`](docs/eval
 
 票据运营指标在 `GET /tickets/metrics`：状态分布、未结时长、首响时长，范围与工单队列完全一致。未回复的工单只计数、不混进首响均值，`null` 表示该组没有样本，口径见 [`API 参考`](docs/api_reference_v2_1.md#ticketsmetrics-的口径p22)。工作台「售后工单」页顶部四张卡片读的就是这个接口。
 
+票据消息里的 `run_id` 由 `GET /tickets/{ticket_id}/runs` 解析：`linked` / `foreign_run` / `missing_run` / `unlinked` 四态，加上 `checked` / `resolvable` / `openable` 三个独立布尔。**`checked=false` 表示没有编号可核对，不等于核对通过**——导入的语料票据就是这种情形，只看 `resolvable` 会读成「已通过」。判定口径见 [`API 参考`](docs/api_reference_v2_1.md#ticketsticket_idruns-的判定p23)。
+
 ## Docker Compose
 
 适用于安装了 Docker Engine 或 Docker Desktop，并带有 Docker Compose 插件的 Linux、macOS 和 Windows 环境。首次运行前，在仓库根目录准备后端 `.env` 和宿主机数据目录。
