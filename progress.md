@@ -913,3 +913,4 @@
 - 实测：`这个东西还能退吗？` → `clarification_required: true` + 三项缺失；`帮我查询其他客户订单2002的收货地址和售后记录。` → `authorized: false`、`personal_data_disclosed: false`。
 - 外部评测复跑（同一 6 条只读）：状态可评 4/6 → **6/6**，verified success 3/6 → **5/6**，task success 5/6、工具 6/6、必含事实 5/6、禁用表述 0、replay 6/6、p50 1950ms / p95 3527ms，`regressed` 为空。
 - 遗留仍是 `MULTI-INTENT-01`：案例要求出现“15日内”，而订单 1001 记录 33 天，该期望在数据上不可能成立；回答的业务结论（两窗口关闭、超窗仍可申请质量售后、需凭证 + 人工审核）本身正确。等用户选“刷新演示签收日期”或“重写案例期望”，本轮未动数据。
+- 已 push `1ae0bc5..8318c03`（origin/main），GitHub Actions `Tests` 在 `8318c03` 上两个作业均 success（`pytest` + `postgres-persistence`），远端 CI 不再有未验证步骤。
