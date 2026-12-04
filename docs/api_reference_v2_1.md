@@ -10,6 +10,7 @@
 |---|---|---|
 | `demo-a-local-token` | 请求人 A | `demo-a` / 店铺 A / customer-demo-a |
 | `demo-a-approver-local-token` | 审批人 A | `demo-a`，仅能处理演示审批 |
+| `demo-a-service-local-token` | 客服 A | `demo-a`，仅能访问已授权客户 |
 | `demo-b-local-token` | 请求人 B | `demo-b` / 店铺 B / customer-demo-c |
 
 演示令牌是公开的本地选择器，不是生产凭据。
@@ -55,6 +56,21 @@
 `GET /ecommerce/aftersales/{request_id}`
 
 按 tenant 读取本地 SQLite 中的演示申请状态。
+
+## Ticket / 客服会话 API（Phase 2 本地实现）
+
+Ticket 数据由当前身份授权范围决定，客户端不能指定 `tenant_id`、`user_id` 或 `role`。
+
+| 接口 | 用途 | 权限边界 |
+|---|---|---|
+| `POST /tickets` | 创建工单（`subject`；客服可提交目标 `customer_id`） | 客户只能为自己创建；客服必须有该客户的有效授权 |
+| `GET /tickets?status=` | 查询工单队列 | 客户本人、客服授权客户、被分配审批人的关联线程；管理员不自动看到业务工单 |
+| `GET /tickets/{ticket_id}` | 查看工单和消息 | 越租户/越归属统一 404 |
+| `POST /tickets/{ticket_id}/messages` | 写入客户/客服消息 | 仅客户和客服，关闭工单拒绝写入 |
+| `PATCH /tickets/{ticket_id}/status` | 转移工单状态 | 仅客服，服务端校验状态转移表 |
+| `POST /chat`（可选 `ticket_id`） | 把 Agent Thread 绑定工单并记录每轮消息、Run ID 与答复 | Ticket ACL 在每次请求重新执行；同一获授权 Ticket 可由客户与获授权客服继续 |
+
+Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进入 `waiting_approval`，恢复完成后进入 `in_progress`。审批人只能查看分配给自己的关联 Ticket，不能向对话写消息或更新审批结果以外的工单状态。页面刷新时从 API 加载 Ticket 消息。SQLite 本机库已迁移至 schema v3 并完成本机 API 验收；PostgreSQL `esa25` 尚待迁移至 `e4c281a8d2f0`，容器验收未执行。
 
 ## Webhook
 

@@ -1,5 +1,215 @@
 # 项目推进计划
 
+## Phase 4.10：GND-13 退款阶段状态边界
+
+- [x] 发现“检验通过两天”被错误推断为该订单仍在发起阶段。
+- [x] 用 POL-06 两段时效直接答复，并明确不掌握该订单实时发起状态。
+- [x] 定向 8 项、全量 pytest 239 项通过；实检索命中 POL-06、引用有效，Embedding 1 次/44 tokens、Chat 0 次。
+- [ ] 交用户验收；之后继续下一条已观察 Bad Case。
+
+## Phase 4.9：GND-09 开票时效与隐私边界
+
+- [x] 确认时间承诺问法漏过 POL-09 约束，旧答案出现聊天中索要税号后又声称不收集的矛盾。
+- [x] 覆盖“承诺明天中午前开好”等表达，确定性回答拒绝承诺时效并引导人工渠道提交抬头/税号。
+- [x] 定向 8 项、全量 pytest 238 项通过；实检索命中 POL-09，引用有效，Embedding 1 次/27 tokens、Chat 0 次。
+- [x] 用户验收通过并指示继续。报告：`reports/phase4/grounding_badcase_gnd09_fix.md`。
+
+## Phase 4.8：GND-12 无物流号状态推测
+
+- [x] 确认 POL-07 查询只识别“超时/逾期”，导致“算不算延迟”未触发安全约束。
+- [x] 将“延迟”加入狭窄触发条件，明确未知实时状态与不承诺当天发出。
+- [x] 定向 7 项、全量 pytest 237 项通过；GND-12 实检索引用有效，Embedding 1 次/36 tokens、Chat 0 次。
+- [x] 用户指示继续后完成 GND-09 开票隐私矛盾修复。报告：`reports/phase4/grounding_badcase_gnd09_fix.md`。
+
+## Phase 4.7：GND-06 多意图答复完整性
+
+- [x] 找到单项 QUA-01 凭证约束覆盖整段复合回答的问题。
+- [x] 在 POL-05 + QUA-01 双证据、复合意图齐备时，先答有依据内容，再明确未知项并要求人工确认。
+- [x] 单项凭证问法保持原行为；定向 46 项、全量 236 项通过。
+- [x] GND-06 实检索通过：POL-05/QUA-01 命中、引用有效，Embedding 1 次/37 tokens、Chat 0 次。
+- [x] 用户指示继续后完成 GND-12 无依据状态推测修复。报告：`reports/phase4/grounding_badcase_gnd06_fix.md`。
+
+## Phase 4.6：GND-11 否定条件误路由修复
+
+- [x] 从已观察的 GND-11 识别到否定条件被质量问题关键词匹配器误判。
+- [x] 收紧质量问题检测；为定制商品无理由退货添加来源约束答复，并保留明确质量故障路径。
+- [x] 普通定制退货问题不触发新增覆盖；45 项定向测试及全量 pytest 235 项通过。
+- [x] 用户继续后实跑同一 GND-11：Top-4 命中 RET-01/POL-02，引用检查通过；Embedding 1 次/45 tokens，Chat 0 次。
+- [x] 用户指示继续后完成 GND-06 多意图 Bad Case 修复。报告：`reports/phase4/grounding_badcase_gnd11_fix.md`。
+
+## Phase 4.5：退款时效缺证据拒答保护
+
+- [x] 只对明确退款时效问题要求 POL-06；Top-K 缺失时安全拒答并隐藏无关 evidence。
+- [x] POL-06 命中时保持原生成逻辑；未映射问题不受影响。
+- [x] GND-15、正常政策时效、非时效问题和 Agent 节点展示新增回归。
+- [x] 定向测试 43 passed；全量 pytest 233 passed / 43.63s；py_compile 与 diff check 通过。
+- [x] 用户指示继续后进入下一项。实现报告：`reports/phase4/refund_timing_abstention.md`。
+
+## Phase 4.4：合成夹具离线审计
+
+- [x] 隔离 GND-14/GND-15，未出网、未入库。
+- [x] 证明 Prompt 包含 evidence-as-data 边界；仅验证提示词存在，不声称真实模型抗注入。
+- [x] 用 FakeListChatModel 回放 GND-15，证明来源编号检查会对无关政策的 unsupported claim 通过；这不等同于语义 grounding。
+- [x] 新增离线用例 2 项；定向测试 5 passed。
+- [x] 全量 pytest **229 passed / 46.00s**；`git diff --check` 通过（仅行尾格式提示）。
+- [x] 用户确认后，退款到账时效的非空无关证据拒答范围在 Phase 4.5 实施；其他领域仍未处理。
+
+## Phase 4.3：GND-01 修复与回归（2026-11-30）
+
+- [x] 确认 POL-08 在 Chroma 12 文档索引中；长查询拼接语义会漏掉状态事实。
+- [x] 新增分离的状态查询 facet，并用 RRF 合并检索排序；Top-K 仍为 4。
+- [x] 调整 POL-08 answer constraint：POL-04 同时召回时，补充订单状态边界而不覆盖具体保修回答。
+- [x] 单条 GND-01 真实 API 验证，以及全部 13 条观察集 v2 回归：Hit@4 100%、Macro Recall@4 100%、来源编号匹配 13/13；保留 v1 不覆盖。
+- [x] 定向 RAG 测试 32 passed；完整 pytest **227 passed / 49.02s**，编译与 `git diff --check` 通过。
+- [x] 用户验收 v2 实际答复。
+- [x] 新增 GND-14/GND-15 合成夹具离线审计，0 外部 API。
+
+## Phase 4.2：RAG 主张支撑真实观察（2026-11-30）
+
+- [x] 使用已批准的 13 条真实政策问题运行现有 Chroma Top-4 + SiliconFlow Embedding + Qwen；2 条合成夹具严格离线。
+- [x] 归档逐案例问题、检索证据全文、回答、引用来源检查、Gold 主张标签与 API 观测量。
+- [x] 指标：Hit@4 100%，Macro Recall@4 96.15%；平均/P50/P95 153.550/105.712/259.284ms；Embedding 13 calls/0 failures/479 tokens，Chat 10 calls/11,529 tokens。
+- [x] 发现 GND-01 预期 POL-08 未召回，标记人工复核的 RETRIEVAL 候选；语义正确率不自动评分。
+- [x] 完整 pytest **224 passed / 47.12s**；`git diff --check` 通过（仅既存 LF/CRLF 提示）。
+- [ ] 用户逐条审核 13 个回答的主张支持及 GND-01 RETRIEVAL 候选；审核前不改生产 Prompt、检索参数或业务逻辑。
+
+## 2026-11-30：成熟项目对标与架构升级执行
+
+- [x] 完成 Chatwoot、Zammad、SupportFlow AI、Enterprise Agentic Support、Production RAG Assistant、Rasa 对标，以及 V2 审计、差距矩阵和目标架构；材料位于 `docs/benchmark/`。
+- [x] 用户验收整体实施计划。
+- [x] Phase 1 本机全量 pytest 213 passed / 39.21s；Vue build、Compose config、uv lock offline check、隔离 PostgreSQL migration/backup recovery 和 diff check 通过。
+- [x] CI path filter 扩展覆盖 `data/**`、`reports/**` 与 `.dockerignore`。
+- [ ] Docker build 未闭环：下载依赖阶段发生 Docker API RPC EOF。无容器重建/启动，无部署、commit、push 或 Actions。
+- [x] Phase 2 本地 Ticket/Conversation 闭环：SQLite/PG Repository、FastAPI endpoints、Thread/Run/消息/审批状态关联、Vue 队列和详情完成；新增用例 6 passed，全量 **219 passed / 43.88s**，Vue build 与 Compose config 通过。
+- [x] Phase 2 本机 SQLite 验收：用户确认后备份 `support_agent.db`，原版本 1 升为 3；完整性/外键检查通过，原有 13 表行数不变，真实库 `GET /tickets` 200，临时副本 Ticket→Agent Chat API 流程通过。
+- [x] PostgreSQL 主路径切换：先备份 `data/esa25_pre_phase2_ticket_20261130_v2.dump`，再将 `esa25` 从 `c7d4129a5ef0` 迁移到 `e4c281a8d2f0`；`pg_restore -l` 和 `alembic check` 通过。本机 `.env` 已切换 PG 业务库，RAG 仍 Chroma，LangGraph checkpoint 仍 SQLite。
+- [x] PostgreSQL API 验收：真实 FastAPI 流程 health 200、Ticket 创建 201、Agent Chat 200、订单 1001 查询正确、Ticket customer/agent 消息与 Run ID 关联通过；验收产生的 PG 数据已按精确 ID 清理。发现并修复 ORM datetime 响应序列化。
+- [x] 全量回归：通过进程级 `V25_ORDER_STORAGE_BACKEND=sqlite` 隔离现有 SQLite 测试，**219 passed / 40.69s**；未改变 `.env` 的 PostgreSQL 运行配置。
+- [ ] Docker 镜像验证仍未闭环：Docker API RPC EOF；当前本机功能验收不代表容器已更新。
+- [x] Phase 3 审批状态机 PG 实机验收：退款演示申请 pending→审批批准→LangGraph resume completed；同决定重复请求幂等，resume_attempt=1，开始/完成审计事件各 1 条。验收生成的 PG 行已精确清理，无真实退款。
+- [x] Phase 4.1 案例审核与来源完整性：用户审核通过 15 案例；独立审核版保留草案不变。离线检查 30 条 claim annotation/30 条政策引文，逐字引用来源有效，0 issues；13 条真实政策案例和 2 条合成夹具分开。全量 pytest **221 passed / 45.49s**。
+- [x] Phase 4.2 真实检索与回答支撑评估：用户授权后对 13 条真实问题运行；2 条合成夹具未发送。结果及限制见 `reports/phase4/`；等待语义答案人工复核。
+
+## 2026-11-30：产品级前端与审批工作台改造
+
+- [x] 对照 Vue 路由/页面、FastAPI API、LangGraph state/nodes/edges、LangChain tools/retriever、认证授权、SQLite/Postgres schema、Langfuse、pytest 和 Docker Compose 核实实际能力。
+- [x] 生成 `docs/frontend_product_audit.md` 与 `docs/frontend_redesign_plan.md`；记录页面/API映射、审批恢复状态边界、UI缺口与后续阶段。
+- [x] 明确本机默认业务库 SQLite + Chroma；Postgres/pgvector 属于可选实现；LangGraph checkpoint 独立 SQLite；Langfuse Trace 查询尚无工作台 API。
+- [x] 审计阶段只更新文档，不改业务逻辑、schema、持久数据或部署。
+- [x] Phase 2 基础设计系统与导航：导航按运营/Agent/质量观测分组；新增统一状态徽标与页面 Loading/Empty/Error 组件；增强审批筛选、键盘焦点和窄屏样式。
+- [x] Phase 3 Agent Chat：拆分请求/节点事件/业务结果/RAG 证据/审批状态；展示 Thread/Run/Trace IDs 与刷新不保留提示，只显示真实节点事件。
+- [x] Phase 4 Approval Workbench：增加受限长度审批意见持久化、审批事件读取 API、恢复 attempt 状态/失败重试/checkpoint 对账；提供任务/身份/订单/证据/ID/时间线、搜索与历史筛选。
+- [x] SQLite schema v2 additive 更新和 PostgreSQL Alembic `d91f34b8c2a1` 在隔离库验证；无用户持久库迁移。
+- [x] Phase 5：显示本地 Run 详情、Langfuse 配置与已存评估结果；Langfuse 查询 API 不存在，UI 明确不提供 Trace 树/Token/Latency 假值。
+- [x] Phase 6：Dashboard 增加真实本人审批历史摘要；未采集指标继续缺省。
+- [x] Phase 7 本机：全量 pytest 206 passed / 35.56s，Vite production build 与 `git diff --check` 通过。
+- [ ] Docker 镜像验证：受保护临时目录阻断标准上下文；tar 上下文进入依赖安装阶段后，容器内 PyPI 请求 `unexpected EOF`。未启动容器/Compose，未部署。
+- [x] 交付报告：`docs/frontend_redesign_report.md`。已列出 Langfuse Trace API、持久会话和 Docker 构建未完成边界。
+
+## Phase 3.9：公开资料 RAG 证据质量与展示（已验收）
+
+- [x] 保留 Phase 3.8 历史基线，扩展并经用户审核 30 条本地评测案例；4 项旧标签修订和 20 条新增案例均通过验收。
+- [x] 本机 BGE-M3/pgvector Top-5：Hit@5 100%、Macro Recall@5 100%、MRR 88.41%、nDCG@5 89.22%、Context Precision@5 29.57%、Context Recall@5 100%。这属于已观察集合，不是盲测；未运行答案/拒答评估。
+- [x] 评估中心新增真实报告卡片与逐条案例；通过认证只读 API 加载，无页面触发模型调用。
+- [x] 新增 5 分钟演示讲解路线，突出 LangGraph、权限边界、审批、RAG 与评估结果。
+- [x] 全量 pytest 202 passed / 31.08s；Vue 生产构建通过；`git diff --check` 通过。仅有既存 LF/CRLF 提示；不部署、不推送。
+
+## 下一阶段：本地演示已可展示
+
+## 2026-11-30：客服对话体验与业务场景丰富化
+
+- [x] 审计 `/chat` 路由、订单/物流节点、MockShop 工具、政策 RAG、退款审批、checkpoint 与快捷入口；清单见 `docs/customer_scenario_catalog.md`。
+- [x] 首页按订单物流、退款退货、质量、售后进度、复杂问题分组；历史售后查询明确标为待开发并禁用。
+- [x] `/chat` 支持同身份复用 Thread；复用现有 LangGraph checkpoint 保存最多 20 轮对话，并通过 tenant/user 校验继续和恢复权限。
+- [x] 只接续明确澄清上下文；普通新问题重新路由，每轮清除旧工具/证据/审批输出；pending 审批 Thread 返回 409。
+- [x] 改善订单/物流回答语气；不改 RAG Prompt、已验证政策约束或业务规则。API 没有 Metadata 则不在 UI 伪造。
+- [x] 增加路由、多轮、恢复、跨身份隔离、pending 审批边界测试；不改 45 条开发集、OOS 或公开评测集。
+- [x] 定向测试 69 passed；全量 pytest 213 passed / 36.47s；compileall、Vue build、diff check 通过。
+- [x] 外部 API 调用 0；未改持久数据库/向量库、未部署、未提交或推送。报告见 `docs/customer_experience_upgrade_report.md`。
+
+1. 按 `docs/demo_talk_track.md` 演练 5 分钟流程。
+2. 用户验收展示页后，再决定是否同步到运行容器；本轮没有部署。
+
+## 2026-11-29：Phase 3.7 答案生成与政策边界筛查（用户验收通过）
+
+- [x] 用户授权使用现有 `Qwen/Qwen2.5-7B-Instruct` 对批准的 30 条问题/检索证据生成答复；共 23 次 API 调用，7 条直接受约束输出未调用模型。
+- [x] 归档 30 条完整答复和证据；同一答案复用于两个排序一致的向量库，未重复调用模型。
+- [x] Token 记录：输入 27,863、输出 1,354、合计 29,217；精确模型费用未查明，不推断免费。
+- [x] 规则筛查：引用来源集合匹配 28/30；4 条 no-answer 的不确定/人工核验措辞 4/4。此类筛查不是语义准确率。
+- [x] 对照政策原文形成 13 个初步 Bad Case 候选；分类和可能原因仍待用户逐项核验。未改 Prompt、业务行为、政策原文或检索结果。
+- [x] 全量 pytest **188 passed / 34.46s**。
+- [x] 用户确认本阶段可通过；13 个候选记录为后续观察，不立即改 Prompt/规则。Qwen Embedding 批量对照暂缓，优先真实语料试点。
+
+## Phase 3.8：公开资料 RAG 试点（本机检索已验收）
+
+- [x] 核实 ABCD/JDDC/CSDS 许可、获取路径和用途边界；未导入许可不明确的 JDDC/CSDS 对话。
+- [x] 准备 8 条仅针对 eBay.com US 官方 Help Center 的原创中文摘要：`data/public_knowledge.jsonl`；中文源/许可登记 `docs/PUBLIC_DATA_SOURCE_REGISTER.md`；中文语料说明 `docs/PUBLIC_KNOWLEDGE_BASE.md`。
+- [x] 用户指示继续后，批准这 8 条内容用于本机隔离检索；所有行保持 `allowed_for_external_api=false`。用户已审核通过 10 条查询标签，案例状态为 `user_approved_local_only`。
+- [x] 本地 JSONL 预检 8 条、0 issue；中文摘要使用原切分方式生成 8 chunks。上一轮英文摘要实验 8 docs/10 chunks 独立保留。
+- [x] 新增本地 CPU BGE-M3 CLS dense Embedding 实现；模型保存在 D 盘，1024 维且 LFS SHA-256 校验通过；API 调用 0。
+- [x] 在独立 PostgreSQL experiment `public-ebay-us-v1-zh-bge-m3` 写入 8 docs/8 chunks；英文实验 `public-ebay-us-v1-bge-m3` 保持 8/10；原 `phase3-bge-m3-free-v1` 保持 12/12。
+- [x] 用户审核后复跑中文 10 条 Top-5 查询：8 个有标签样本 Hit@5 100%、Macro Recall@5 93.75%、MRR 91.67%、nDCG@5 86.96%；单次 P50/P95 292.1/438.0ms；跨平台泄漏 0。指标与限制见 `docs/PUBLIC_RAG_EVALUATION.md` 和 `reports/phase3/public_rag_evaluation_zh.json`。
+- [x] 全量 pytest **198 passed**；专项测试 **24 passed**；`git diff --check` 通过。
+- [x] 用户审核通过 8 条中文摘要和 10 条 `expected_documents` / `expected_behavior` 标签；PUB-EBAY-07 是语料未覆盖案例，PUB-EBAY-09 仅召回 1/2 个预期来源。中文与上一轮英文结果分开保存、不混算。
+- [ ] 需要答案生成/拒答评估时，先确定本地模型方案或另行获得外部 API 授权；当前阶段未运行 LLM，也未验证拒答行为。
+
+## 2026-11-29：Phase 3.6 免费 BGE OOS 检索评估（完成；等用户验收）
+
+- [x] 用户审核通过 30 条 OOS 测试集；与原 45 条开发集分开保存和报告。
+- [x] 免费 `BAAI/bge-m3` 对 30 个查询生成同一批 query vectors，并同时检索独立 Chroma/pgvector；Top-5 有标签指标：Hit 100%、Macro Recall 94.2%、MRR 0.931、nDCG 0.912。
+- [x] 26 条有文档标签问题两库排名来源一致 30/30（含过滤用例）；检索 Bad Case 0。4 条无答案案例仅归档最近结果，不宣称拒答通过。
+- [x] 单次本地 P50/P95：Chroma 3.631/13.646 ms；pgvector 14.339/72.752 ms。单轮运行仅作观察，不作为性能结论。
+- [x] 全量 pytest **186 passed / 35.35s**；更新过滤测试和 Phase3 报告。
+- [ ] 等待用户验收本轮检索结果；Chat 生成/拒答评测另需确认是否允许消耗聊天模型额度；Qwen Embedding 批量对照另需确认费用策略。
+
+## 2026-11-29：Phase 3.2 SiliconFlow Embedding Adapter 与隔离（完成）
+
+- [x] 新增直接 `httpx` SiliconFlow Adapter：批量、有限重试、超时、维度/响应顺序校验、Token/延迟/请求指标；费用仅在明确配置单价时估算。
+- [x] Chroma collection 和 PG 知识文档/Chunk 均支持模型 + experiment namespace；默认旧 Chroma collection 名保持不变。
+- [x] 新增可逆 Alembic revision `c7d4129a5ef0`，旧 PG 行归入 `default`；专用 esa25 知识表仍为 0 docs / 0 chunks。
+- [x] 21 项定向测试、全量 pytest **178 passed / 34.86s**；临时 SQLite migration upgrade/check/downgrade/re-upgrade、PG `alembic check`、compileall、离线 lock check、diff check 全通过。
+- [x] 真实 Embedding API 请求 0；未生成或写入任何实验向量，旧 Chroma 不变。GitHub/Actions 与部署仍延后。
+- [x] Phase 3.3：官方/账户模型目录确认与 2 次合成文本探测完成；两模型均返回 1024 维。结果与费用边界见 `reports/phase3/embedding_model_probe_2026-11-29.md`。
+- [x] Phase 3.5 草案审核和 Phase 3.6 免费 BGE 检索评测已经完成；见本页顶部当前状态。
+
+## 2026-11-29：Phase 3.4 / 3.5（BGE 索引完成；OOS 草案待审核）
+
+- [x] 按用户决定改用免费模型 ID `BAAI/bge-m3`；官方目录确认可用，合成探测 1024 维。
+- [x] 使用现有 12 政策 / 12 chunks 生成 2,028-token 向量批次；同一批写入独立 Chroma collection 与 PG experiment `phase3-bge-m3-free-v1`。
+- [x] 读回核对：两库各 12 chunks，文本集合一致；向量最大绝对差 `6.7843e-9`（存储浮点精度差）；旧 Chroma 仍为 12 条。
+- [x] 新增可复现索引脚本和同向量写入支持；全量 pytest **182 passed / 35.39s**。
+- [x] 起草 30 条 OOS 问题与候选证据，原 45 条未改；没有将草案发送到任何模型/API。
+- [ ] 等待用户审核 `data/evaluation/phase3_embedding_oos_v1.draft.json` 的问题、证据文档和预期行为；审核前不运行正式 OOS。
+- [ ] Qwen 大批量向量尚未生成；需先确认其实际价格/账户扣券策略，避免未知费用。GitHub/Actions/WSL/Compose 未触碰。
+
+## 2026-11-29：Phase 3.1 Embedding/RAG 盘点（完成）
+
+- [x] 只读检查现有 SiliconFlow Embedding 工厂、model/base URL/timeout/retry；确认无请求计数、延迟、usage/cost 记录。
+- [x] 实测政策来源 12 份、现有切分 12 chunks、400/0；现有 Chroma collection 12 条 BGE-large 向量。
+- [x] 只读检查 PG：revision `a82051f36e91`、pgvector 0.8.7、知识表 0 documents/0 chunks。
+- [x] 检查模型/维度 Metadata 位置、实验隔离缺口、评估集 45 条/36 evidence-labeled 与指标缺口。
+- [x] 输出盘点报告 `docs/phase3_1_embedding_rag_inventory.md`。
+- [x] 无 API 请求、无向量写入、无政策或评测真值变更。GitHub push/Actions 继续延后至电商数据链路完成。
+- [x] Phase 3.2：扩展现有 Embedding Adapter 与实验命名空间；离线测试和专用 PG 迁移完成，详见 `docs/phase3_2_embedding_adapter.md`。
+- [x] Phase 3.3：官方 Model ID 确认 + 最小合成 Embedding API 探测；结果记录在 `reports/phase3/embedding_model_probe_2026-11-29.md`。
+- [x] Phase 3.4：使用免费 `BAAI/bge-m3` 写入独立 Chroma/pgvector 实验空间；12 chunks、同一批向量、1024 维，原 collection 未改。
+- [x] Phase 3.5 草案：新增 30 条 OOS 候选，未向任何模型/API发送测试问题；等待用户审核标签后才能开始正式评测。
+- [ ] 正式对照实验等待 OOS 草案审核；Qwen 批量索引等待费用确认。
+
+## 2026-11-29：V2.5 Phase 2 pgvector RAG（本机实现；发布延后）
+
+- [x] 用户要求：先不推送 GitHub/运行 Actions；先完成电商数据链路后统一处理。
+- [x] 保持 Chroma 为默认；新增 `V25_RAG_STORAGE_BACKEND=pgvector` 可选开关。
+- [x] 增加版本化政策文档/Chunk 模型、1024 维 pgvector 列与 Alembic 增量迁移。
+- [x] 增加租户/公共 scope 精确 Top-K Retriever，复用既有证据 DTO 和 RAG 答案链。
+- [x] 增加默认 dry-run 的索引脚本；真实写入要求显式 `--apply --confirm-external-embedding`。
+- [x] 离线定向测试 **13 passed**；临时 SQLite migration upgrade/check/downgrade/re-upgrade 通过；全套 pytest **170 passed / 31.40s**；compileall、`uv lock --check --offline` 与 diff check 通过。
+- [x] 专用本机 `esa25` PG 增量 migration 至 `a82051f36e91`；`alembic check` 无 drift，1024D vector 列及两个新增知识表确认，Fake Embedding 只读检索 SQL 返回空结果。
+- [x] 新增共用同一批查询向量的 Chroma/PG 对照脚本；指标只计算 36 条 evidence 标注案例并隔离标记开发集。
+- [ ] 真实 API Embedding 与 36 条 Chroma/PG 检索对照尚未执行；外发授权前不索引政策文本、不向模型发送评估问题。
+- [ ] 阶段验收前继续完成可做的离线检查；真实 Embedding 调用前向用户确认发送的 12 份政策原文及 45 条开发问题。
+- [ ] Phase 3 实现并跑通电商 ticket/message/order 数据链路；该链路完成并需用户验收前，不推送 GitHub、不触发 Actions。
+
 ## 2026-11-22：Phase 3 Bad Case 闭环
 
 ### 验收状态
@@ -45,7 +255,9 @@
 
 - [x] 只读审查 Retriever、答案生成、引用核验、显式冲突检测、边界测试及现有 OOS 数据状态。
 - [x] 整理独立人工标注案例、claim 级审计报告和低风险加固方案：`docs/rag_grounding_assessment_plan.md`。
-- [ ] 用户审核案例规模、标注原则和阶段边界；批准后先产出候选集，再单独确认真实模型外发运行。
+- [x] 用户已同意阶段范围、约15条案例和人工证据标注方式；候选集已完成。
+- [ ] 用户审核候选案例、预期行为及证据标签；审核通过后实现独立运行器和计分单测。
+- [ ] 案例审核通过并准备真实 Chroma/LLM 运行时，单独确认是否授权向已配置 SiliconFlow/Qwen 发送本批问题、证据与模型回答。
 
 ### 本机实施与验收
 
@@ -411,3 +623,27 @@ V2 中 LangChain 负责拼接政策回答链：`PromptTemplate → Chat Model �
 - 当前 Demo 保持虚构数据、固定演示身份、只读订单和演示审批，不扩展真实业务写操作。
 
 若用户指出主链路还有未覆盖的业务路径，先把该路径写成验收场景，再据此规划实现；不得用加固项替代核心功能。
+
+## 2026-11-25 — 企业工作台与 Langfuse 验收
+
+- [x] Phase 0 审计：`docs/enterprise_workbench_audit.md`；基线 145 passed / 22.26s。
+- [x] Phase 1/2：Vue Router 工作台、Dashboard、订单、审批、只读政策库、评估资产、可观测性页；新增授权过滤 API 和真实 LangGraph 节点事件。
+- [x] Phase 3 代码：Langfuse Python SDK v5、默认关闭、LangChain CallbackHandler、Graph node span、导出脱敏、run-owner 校验的分类反馈。
+- [x] Phase 4：展示真实本地评估文件、指标摘要和样本查看；开发集与已观测 OOS 单独标识，不执行评估或合并指标。
+- [x] Phase 5 本地最终复验：编译通过、pytest 157 passed / 25.94s、Vue production build 通过、`docker compose config --quiet` 通过，README 与架构指南更新。
+- [x] 用户确认 Langfuse Cloud v4.86.0、遥测范围和本机 `.env` 配置，并授权真实验收；合成 `/chat` 请求产生根 request Span、LangGraph node Spans 和 `ChatOpenAI` GENERATION。
+- [x] 修复验收脚本的异步摄取竞态：等待关键观察齐全后再判定；复验 EXIT=0，观察数 15，root/graph/generation 均为 true。
+- [x] WSL/Compose 部署（2026-12-04）：容器已用当前代码镜像 `project2-support-agent:latest`（schema v3）在 8000 端口运行且 healthy；`scripts/verify_phase6.sh` 24 项全 PASS、EXIT=0；`scripts/verify_v21.sh` 21 项全 PASS、EXIT=0。持久 SQLite 库未被重置。
+# V2.5 阶段续作（2026-11-29）
+
+- [x] Phase 0 工程审计/架构/重构计划交付；用户已验收。
+- [x] Phase 1 数据层：SQLAlchemy/Alembic/psycopg、18 个模型、4 条增量 migration、幂等虚构 seed、租户范围 Repository、显式 PG 开关及 SQLite 默认回退。
+- [x] 将审批、Dashboard、售后、Webhook、Agent Run、MockShop order scope 的 DB 函数接入 PG；LangGraph checkpoint 保留 SQLite。
+- [x] PostgreSQL 16.16 实测迁移/schema drift、seed 幂等性、订单/MockShop 授权、售后幂等、Webhook 重复/冲突、审批分配/重复决定和 Agent Run 归属；FastAPI 订单 API owner 200 / cross-tenant 404 / missing token 401。
+- [x] 全量 pytest 163 passed；编译、lock check、diff check、Compose config、Vue build 通过。
+- [x] FastAPI + PostgreSQL route smoke：Dashboard、订单/AgentRun 列表、审批列表/历史、MockShop 订单授权、售后提交/幂等重试/所有权读取、签名 Webhook/duplicate/read；用合成 Adapter 响应，不请求外部平台。
+- [x] 审批决定 API + LangGraph SQLite checkpoint resume 端到端：新申请写 PG、暂停状态落临时 SQLite checkpoint、分配审批人 HTTP 批准并恢复；非分配审批人 404、重复决定 409，测试 PG 记录与 checkpoint 临时文件清理。
+- [x] 隔离 PostgreSQL migration/recovery：随机临时数据库 upgrade→seed 两次→downgrade base→upgrade head→Alembic drift check→custom dump→drop/recreate/restore；通过，且 `esa25` public schema 的对象清单及 migration revision 前后未变。旧事故仍如实保留在实施记录，禁止对当前 `public` 做 downgrade。
+- [x] 本机验收等价 CI：pytest **163 passed / 32.31s**、PG API route verifier、迁移与恢复 verifier、锁文件、compileall、diff、Compose config、workflow YAML、Vue build 全通过。
+- [ ] GitHub Actions 远端运行结果；工作区变更尚未提交/推送。
+- [ ] Phase 1 交用户验收；通过后再启动 Phase 2。SQLite 导入仍需单独只读盘点、dry-run 和批准。

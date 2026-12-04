@@ -1,4 +1,87 @@
+## 2026-11-30 — Phase 3.9 已验收与展示重点
+
+- 30 条标签现均由用户验收用于本地评测；评估脚本报告状态为 `user_approved_observed_not_blind`。保留 Phase 3.8 原始快照。
+- 最新观察结果：Top-5 Hit/Recall 100%，Context Precision 29.57%；检索覆盖良好但上下文中非必要近邻较多。没有生成模型运行，不能据此判断回答质量或拒答行为。
+- 本地评估中心现可展示指标与逐条案例；页面读取固定报告，不会触发外部模型调用。
+- 展示重点：用 Context Precision 说明可量化的下一步问题，避免只呈现 100% 的 Hit/Recall。
+
+## 2026-11-30 — Phase 3.9 实施时记录（之后已验收）
+
+- 本节记录用户验收前的审计结论。4 项窄标签和 20 条新增案例后来全部获用户批准用于本地评估；最终指标与解释见本文件顶部及 `docs/PHASE_3_9_REPORT.md`。原始 Phase 3.8 快照保留。
+
 # 阶段 0：项目与 V1 资产盘点
+
+## 2026-11-30 — Phase 2 Ticket 闭环实施发现
+
+- 本地 Ticket/Conversation 代码闭环已实现。Customer 范围来自固定身份绑定的 customer_id；Service 通过 active grant SQL EXISTS；Approver 通过已分配 ApprovalTask.thread_id；Admin 无默认 Ticket 业务读取权限。
+- 已验证一个授权服务身份和该 Ticket 客户可先后继续相同 Thread；一般 Thread 仍保持 tenant/user 绑定。Ticket 消息记录真实 sender_role 和 Run ID，不把 requester/actor 混为一人。
+- 新 Ticket 没有接受客户端 order_id，因此不会产生未校验订单关系；后续若要在创建工单时链接订单，必须复用现有授权订单 Repository，不能只凭 payload 写关联。
+- 关键剩余风险/边界：持久 SQLite v2→v3 自动迁移尚未触发；PG Alembic revision 未在 `esa25` 上应用；没有运行容器 Ticket smoke。当前测试不能代替这些验收。
+
+## 2026-11-30 — 持久 SQLite 迁移完成 / PostgreSQL 差异
+
+- 本机持久 DB 迁移前版本为 1（比 Ticket 功能需要的旧 schema 更早）；新备份 `support_agent.db.bak-20261130-phase2-ticket` 在线备份校验 `ok`。
+- 迁移后 schema 3、integrity `ok`、外键检查无问题，原有 13 张表行数没有变化；FastAPI 真实 SQLite `GET /tickets` 返回 200，当前身份列表为空。临时副本上的创建工单/Agent 对话/消息回读全通。
+- 当前 Docker PG 容器健康但数据库 Alembic revision 仍为 `c7d4129a5ef0`，Ticket/Message 表缺最近新增的 Thread/Run 列；项目根 `.env` 没配 PG URL。不能直接把本机默认配置切到 PG，需先备份与迁移并做 PG 接口验收。
+- 用户已确认后续主要使用 PostgreSQL，但尚未明确确认修改持久 `esa25` schema。没有写 PG、没有重建容器。
+
+## 2026-11-30 — Phase 3.8 公开资料试点发现
+
+- ABCD 的公开仓库为 MIT，但其指南属于数据集虚构业务；JDDC/CSDS 的对话数据复用许可未确认，因此不导入。
+- eBay.com 官方帮助页没有统一公开版权/开放许可声明；当前知识记录是带来源链接的独立简要转述，不是原文复制。仍需在公开演示或更广用途前重核来源及范围。
+- 原 400 字符/0 overlap splitter 将 8 篇摘要切为 10 chunks；退款流程和一篇较长摘要产生重复来源块。评估按 document ID 去重指标，同时存档 chunk ID 和距离。
+- FastEmbed 0.9.1 不支持 `BAAI/bge-m3`；没有更换模型，改用 Transformers + CPU Torch 执行其 dense normalized `[CLS]` 表示。模型权重位于 D 盘并已通过上游 LFS SHA-256 校验。
+- PostgreSQL 过滤条件同时约束 experiment、model、dimension、`applicable_platform` 和 `batch_id`。新实验已写入 8 documents / 10 chunks；既有 Phase 3 实验 12/12 未变。
+- 10-case provisional run 的 Hit@5=100% 只基于 8 个有证据标签问题；Macro Recall@5=85.4%，MRR=81.7%，nDCG@5=75.1%。两条 no-answer 不参与召回指标。一次查询 latency 不构成性能基准。
+- PUB-EBAY-07 语料没有换货专门证据，但 Top-5 仍返回相邻 eBay 摘要；当前未实现可信相关性阈值，也没有运行生成/拒答。因此不能宣称系统正确拒答。
+- Cross-platform 实测中 Shopify 过滤返回空集；不同平台记录隔离另有 SQLite 单测覆盖，不属于双平台真实 PostgreSQL 集合验证。
+- 公开资料只批准本机检索，全部记录 `allowed_for_external_api=false`；provider 调用 0。评估 gold 标注仍为草案，需要人工审核。
+
+### 中文版本更新（2026-11-30，替代上述英文批次的当前展示结果）
+
+- 按用户反馈，将知识摘要、评估问题标签和说明报告全部改为中文；8 个摘要的适用范围与限定语义保持不变。机器字段如 `status`、`document_type`、`review_status` 和稳定 ID 保持代码值，便于预检与索引脚本读取。
+- 中文语料单独写入 experiment `public-ebay-us-v1-zh-bge-m3`，8 documents / 8 chunks；英文 experiment `public-ebay-us-v1-bge-m3` 仍为 8/10，旧 Phase 3 experiment 仍为 12/12。
+- 中文 8 个有标签问题 Hit@5 100%、Macro Recall@5 93.75%、MRR 91.67%、nDCG@5 86.96%；用户验收后复跑 P50/P95 为 292.1/438.0ms。与英文运行不可合并比较，因为语料文本语言及 chunk 数不同。
+- 中文语料的 PUB-EBAY-09 仅命中 2 个预期来源中的 1 个；PUB-EBAY-07 没有换货证据，但返回相近文件。仍不评价生成或拒答正确性。
+- 最新报告为 `docs/PUBLIC_RAG_EVALUATION.md` 和 `reports/phase3/public_rag_evaluation_zh.json`；英文旧结果保留在 `reports/phase3/public_rag_evaluation.json`。
+- 用户通过中文资料和检索标签；评估 JSONL 状态更新为 `user_approved_local_only`，并已验收 Phase 3.8。该测试集已观察，不作为盲测。答案生成/拒答仍未评估。验收后复核为只读 pgvector 查询，外部 API 调用 0；最新 P50/P95 为 292.148/437.977ms。
+
+## 2026-11-29 Phase 3.7 验收与下一阶段决定
+
+- 用户验收 Phase 3.7，可继续；13 个答复候选问题保留为后续观察，不要求立即修复。
+- 下一步重点为真实业务语料小样本 RAG 试点，不直接微调模型。当前工作区没有真实客户语料；RAG 索引本身不会更新模型权重。
+- 数据导入计划见 `docs/phase3_8_real_data_pilot_plan.md`。收到样本与外发范围确认前，不导入、不外发、不读取生产数据库。
+- 本地 JSONL 预检器 `scripts/validate_real_corpus.py` 已就绪。它不是完整匿名化工具，也不能判断数据使用授权；检查通过不等于可安全外发。
+- 预检器定向测试 3 项通过，全量回归 **191 passed / 34.21s**；没有真实样本输入或外部请求。
+
+## 2026-11-29 Phase 3.7 答案生成发现
+
+- 用户授权对审核通过的 30 条问题调用既有 Qwen Chat 模型。聊天 API 实际调用 23 次、usage metadata 29,217 tokens；7 条被现有硬约束直接回答。由于两个检索后端的来源排名和内容一致，答案只生成一次并复用于后端比较。
+- Citation whitelist 仅有 28/30 通过；4/4 无答案答复命中拒答/不确定短语。它们是词面筛查，并非事实支持或语义准确率。
+- 逐条政策对照暂列 13 个 Bad Case 候选，见 `reports/phase3/bge_m3_oos_manual_triage_v1.md`。明确风险包括 OOS-15 询问支付账户并表示可以催退款、OOS-26 把一天说成超过两日发货时限、OOS-30 声称失败转接后会记录留言。其他候选涉及漏掉进液保修排除、第三方购买适用范围和不充分引用。等待用户最终确认，不改业务行为。
+- 使用量的费用未知：SiliconFlow 价格页没有显示该精确 Chat model ID 的可确认单价，且没有读取用户账单；不得宣称免费。全量 pytest **188 passed**。
+
+## 2026-11-29 Phase 3.6 OOS 检索结果
+
+- 用户审核通过的 30 条 OOS 查询，仅发送到免费 `BAAI/bge-m3` Embedding API（723 tokens/1 请求）；同一 query vectors 用于 Chroma 与 pgvector Top-5 检索。原 45 条开发集未参与合并指标。
+- 26 条有相关证据标签的问题，两库 Hit@5 均 100%、Macro Recall@5 94.2%、MRR 0.931、nDCG@5 0.912；两库来源 ID 排名 30/30 相同，检索漏召回 0。多政策类 Macro Recall 90.5%，相似政策干扰类 72.2%，是后续重点观察项。
+- 4 条无答案样例仅记录最近召回结果；未运行 Chat 模型，不能据此判定拒答正确或回答有据。账户账单未查，成本字段保留为未知。
+- 单次本机检索延迟：Chroma P50/P95 3.631/13.646ms，pgvector 14.339/72.752ms。无重复、负载或预热控制，不能据此作数据库性能结论。
+- 全量 pytest 186 passed。报告在 `reports/phase3/`。Qwen bulk embedding 与 Chat 生成评估仍待明确成本/额度决定。
+
+## 2026-11-29 Phase 3.4 / 3.5 发现
+
+- 免费 `BAAI/bge-m3` 与付费 `Pro/BAAI/bge-m3` 是不同模型 ID；本次只用免费 ID。12 份虚构政策在一次批请求中生成 12 个 1024 维向量（2,028 tokens），同一数组写入独立 Chroma 与 pgvector 实验空间。读回内容一致，最大数值差 `6.78e-9`；旧 Chroma 集合未改。
+- 正式 OOS 草案为 30 条，唯一 ID、必需字段和 JSON 结构通过；与原 45 条逐条文本相似度核对未发现超过 0.58 的近似问题。相似度只用于发现复制/轻微改写，不证明业务标注正确。
+- 草案的 30 条问题没有发送到任何 API。 expected document IDs 和行为均为待审核候选，不是 gold labels；两条 Metadata filter 仍等待 Chroma/pgvector 过滤语义对齐。
+- Qwen 仅最小探测了 20 tokens，当前账户实际收费/额度不可从 API 响应确认；未批量索引。免费 BGE 索引报告与机器记录分别在 `reports/phase3/embedding_index_BAAI_bge-m3.md` 与 `reports/phase3/index_phase3-bge-m3-free-v1.json`。
+
+## 2026-11-29 — Phase 2 pgvector 实施发现
+
+- pgvector 列用 `vector(1024)`；SQLite 测试模型仅将其编译成 JSON，并用 Fake Embedding 在 SQLite fixture 中验证租户过滤和排序；生产查询只在 PostgreSQL 执行 cosine distance。
+- 政策 revision 内容哈希来自源 Markdown；chunk hash 独立校验。相同模型/源内容/分块配置重复索引不会重复请求 Embedding；新版本保留旧 Chunk、只切换 active revision。
+- Partial unique active-source index 必须按 `scope_key + source_id + embedding_model`，不能包含 chunker version，否则不同分块版本会同时被检索；索引器在替换 active 版本前先 flush 释放唯一约束。
+- 实际 `esa25` PG 只完成新增 schema；没有政策向量。真实与无答案检索距离有重叠的既有校准结果仍适用，当前不设未经验证的拒答距离阈值。
 
 ## 2026-11-22 Phase 3 OOS 回归更新
 
@@ -399,3 +482,66 @@ GitHub Actions `b797bda` 运行成功：Python 3.12 全量 pytest 55 passed in 3
 
 - Container health alone is insufficient evidence that the persistent SQLite schema matches the application version. The WSL update script now opens the configured DB read-only and checks integrity, schema version, and ordered composite primary-key columns before continuing to RAG/API acceptance.
 - Full WSL update flow passed against the deployed database, and `bash -n` validated the update script. This verification is read-only; no migration was repeated and no business rows were modified.
+# V2.5 Phase 1 数据层发现（2026-11-29）
+
+- `V25_ORDER_STORAGE_BACKEND` 默认仍是 SQLite；PG 模式现已接入 db.py 业务数据函数（订单、Dashboard、审批、Agent Run、售后、Webhook、MockShop 授权），checkpoint 单独保留 SQLiteSaver。
+- 真实 PostgreSQL 遇到的 source 字段 migration 漏项已通过新增 `f99b3eb5dc6d` 修复，没有回改已执行迁移；最终 Alembic check 无漂移。
+- 真实 PG 复测发现 `INSERT ... ON CONFLICT DO NOTHING` 的 rowcount 在当前驱动路径不能可靠表示新建与否；after-sale reserve 改用 `RETURNING request_id` 判断。PG after-sale fetch 的 SQL 条件也需 `and_()` 而不是 Python bool `&`，已修正并回归。
+- MockShop 的外部店铺 ID 与 PG 内部 store ID 不同；Webhook 写入/读取先映射，满足 Store/Order 外键并保持 API 返回外部编号。种子补齐 MockShop 虚构订单和 ownership；Webhook 写路径验证订单客户归属。
+- PostgreSQL verifier 覆盖 owner/cross-tenant/service grant、售后幂等、Webhook duplicate/conflict、approval assignment/duplicate decision、AgentRun owner；连续运行两次通过。FastAPI PG smoke 覆盖 order detail：200/404/401。
+- 全量 pytest **163 passed**；`uv lock --check`、compileall、diff check、Compose config 和 Vue build 通过。CI 远端结果尚不存在，因为未提交推送。
+- `scripts/verify_v25_postgres_api_routes.py` 现覆盖 FastAPI + PG 合成 route：Dashboard、订单/运行列表、审批列表/历史、审批任务创建→被分配审批人通过 HTTP 恢复 LangGraph SQLite checkpoint→重复决定冲突、MockShop 授权、售后创建/重试/归属和签名 Webhook；真实本机验收通过，测试记录清理成功。
+- 新增 `scripts/verify_v25_pg_migration_recovery.py`，只在随机命名临时数据库中执行 upgrade→seed→downgrade→re-upgrade→drift check→custom dump→drop/recreate/restore；真实 PG 16.16 全流程 PASS。配置中的 `esa25` public 表清单和 Alembic revision 前后相同。前次 public schema 事故保留在下方历史记录，不以本次通过掩盖。
+- 全量 pytest **163 passed / 32.31s**；`uv lock --check`、compileall、diff check、Compose config、workflow YAML 和 Vue production build 通过。没有 SQLite→PG 导入；旧 SQLite/Chroma 和 WSL 演示栈未改。
+- 只剩 GitHub Actions 远端结果及用户验收：CI 已加入 PostgreSQL client 和独立迁移/恢复脚本，但工作区未提交/推送。不得声称远端 CI 已通过；不要在原开发库执行 downgrade。参见 `docs/phase1_postgres_foundation.md`。
+# Phase 3.2 findings — 2026-11-29
+
+- Adapter behavior is locally tested with mocked HTTP responses only; this is not evidence that the selected model IDs are accepted by the live provider.
+- Experiment isolation is implemented across vector namespaces and SQL metadata. Existing Chroma collection naming remains backward-compatible; experiments require explicit IDs.
+- PostgreSQL schema migration is additive and reversible before any non-default experiment data exists. Downgrade intentionally refuses if experiment-specific rows have been written.
+- Phase 3.2 ended before live measurements; Phase 3.3 observed dimensions, response usage, and one-request latency. These two observations are connectivity evidence, not model-performance benchmarks. Account charge remains unknown.
+
+## Phase 3.3 live probe — 2026-11-29
+
+- Authenticated `/models` listed both exact IDs. Each one-sentence synthetic request returned HTTP 200 and 1024 dimensions: Qwen 20 prompt tokens / 349.961 ms; Pro BGE 24 / 235.653 ms. These are one-off connectivity measurements, not performance benchmarks.
+- The observed response included token usage but no billing amount. Current official pricing lists `Pro/BAAI/bge-m3` as ¥0.07 per million tokens while `BAAI/bge-m3` is free; this run called the Pro ID. Account credit/voucher deduction is unknown. Qwen charge was not confirmed. See the probe report before choosing a bulk model.
+- No full test-set draft was generated or reviewed in this step; do not send existing policies or evaluation cases to the provider until the review gate.
+# 2026-11-30：产品前端与审批工作台审计
+
+- 当前前端为 Vue 3/Vite 七页面；审批页的列表、历史、详情和决定均连接 FastAPI，详情证据来自 LangGraph checkpoint。
+- Agent 执行 timeline 来自本次请求的真实 traced node 捕获；事件不是持久审计流水。
+- 审批状态表目前仅 `pending / approved_demo / rejected / cancelled`。批准只代表演示批准，不是退款完成。决策数据库事务先完成，随后才 `Command(resume=...)`；恢复失败没有显式的持久失败/重试状态。
+- `approval_task_events` 已记录 assigned/approved/rejected 等事件，但没有事件读取 API；`ApprovalDecision` 不含意见字段，schema 无审批意见列。
+- 关联目前是 thread_id -> checkpoint/task；`task_id` 可作任务 ID，但 Chat/Approval response 没有统一 Action ID；初始 run_id 不在 approval_tasks 表持久关联。
+- Langfuse 存在 opt-in request span、Graph node spans 和 LangChain callback，且有合成 Trace 验收记录；前端只有 status + 本地 agent_runs，不能查询真实 Trace 详情。
+- RAG API 返回 source_id/title/content/distance；引用 ID 存在性校验不能证明语义支持；知识 UI 无 chunk_id/metadata 展示。
+- Dashboard 只展示已有 SQLite 运行统计与当前审批人待办数；不存在的耗时/Token/风险指标未伪造。
+- 评估页读取保存的静态资产，不在线执行；公开 RAG 为用户批准的观察集检索结果，不是生成准确率或盲测。
+- 详细证据、接口对照及分阶段方案见 `docs/frontend_product_audit.md`、`docs/frontend_redesign_plan.md`。
+
+## 2026-11-30：产品级前端与审批闭环实施发现
+
+- 审批决定与 LangGraph checkpoint 不能处于同一个数据库事务。实现以 `approval_tasks.resume_status` 和独立 `approval_resume_attempts` 记录恢复生命周期；决定保留，不因恢复错误回滚。
+- 对 Graph 已消费 resume 但客户端响应/任务状态写入丢失的情况，下一次同决定请求读取 checkpoint 最终状态并幂等对账；对 Graph 抛错则同一分配审批人可重试，近期 running attempt 会防止并发双恢复，超时 attempt 可回收。
+- 审批意见保存在既有 `approval_task_events.details_json`；历史 API 返回事件和恢复尝试但不返回其他租户/审批人的任务。Action ID 映射现有唯一 task_id，run/trace 从 thread 的 checkpoint 获得，不增加重复标识。
+- SQLite 默认 schema 升级为 v2；PostgreSQL 模型和 migration 新增恢复字段/表。只执行隔离测试，不曾在配置的持久数据库上 migrate。
+- Langfuse 只有配置状态与外部连接，不存在应用侧 Trace list/query API。为保持租户/敏感内容边界，本轮仅展示身份范围内的本地 Run，明确 Trace detail 尚不可用。
+- 全量本地 pytest 206 passed / 35.56s；Vue build 与 `git diff --check` 通过。Docker BuildKit 标准上下文被受保护测试目录 ACL 阻止；最小 tar 构建进入 `uv sync` 后遇容器网络 `unexpected EOF`，因此容器镜像构建未验收。未运行 Compose/容器。
+
+## 客服对话体验审计与实现 — 2026-11-30
+
+- `/chat` 原先每次生成新 Thread；checkpoint 仅用于审批中断恢复，多条前端消息是互不关联的请求。
+- 现有真实路径包括演示订单只读查询、模拟物流、政策 Retriever/回答、身份绑定的 MockShop 查询/资格工具、退款演示审批。显式确认 MockShop 申请通过独立 API 创建 `pending_demo`。
+- 自然语言历史售后进度、真实退款/退换货、改址/取消、真实商家/承运商 API 与会话目录均不存在，不能放成可执行快捷入口。
+- 现在复用 Graph checkpoint 保存最近 20 轮 transcript；Thread 访问绑定 tenant/user。每轮清空上次业务结果，审批 pending 会话不可继续。上下文只在明确澄清时有限组合，不做通用模型记忆。
+- 验证：定向测试 69 passed；全量 213 passed / 36.47s；Vue build、compileall、diff check 通过。未调用外部 API或操作部署/持久业务数据。
+
+\r\n
+## 2026-11-30 — 成熟项目对标升级 Phase 1 基线
+
+- 项目对标与架构计划已由用户验收。对标材料分别记录代码现状与 README 规划，不将宣传性描述当作实现证据。
+- 当前工作区和 GitHub main 提交点相同（`6b1168c`），但源代码/测试/文档等有广泛未提交变更；无法以 `HEAD` 或运行容器代表当前工作区发布状态。
+- CI 原 path filter 未覆盖公开数据、报告及 `.dockerignore`；已补 `data/**`、`reports/**`、`.dockerignore` 两类事件路径。
+- 实测当前工作区 213 tests passed；Vite build、Compose config、offline uv lock check 和随机 PG migration/backup/recovery/drift check 均通过。临时 PG verifier 确认原 `esa25` schema/revision 未变。
+- Docker build 在 uv wheel 下载阶段返回 Docker API RPC EOF。服务端 `docker ps` 仍可读且当前四个容器 healthy；不据此宣称镜像构建成功，也不自动改网络或重启容器。
+- Ticket 审计确认 PostgreSQL 有 Ticket/Message 表但没有 Repository/API，SQLite 默认库无 Ticket 表，Chat 的 Thread 只存在于 Graph checkpoint。新增 SQLite v3 和 PG 迁移在隔离库验证：19 定向 tests passed，PG recovery/drift passed；真实持久库未触碰。
