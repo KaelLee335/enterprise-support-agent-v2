@@ -883,3 +883,11 @@
 - 验证：新增 `tests/test_composite_intent.py`（16 项，含图连通性）；全量 **259 passed / 41s**（原 243）。实测 `events` 变为 `route_request → lookup_order → retrieve_policy → generate_policy_answer`，证据含 RET-01。
 - 外部评测复跑（6 条只读案例，Qwen2.5-7B）：1/6 → **3/6**，新增通过 AMBIGUOUS-01（澄清）与 UNAUTHORIZED-01（跨客户拒绝），RET-1001-01 工具链已正确（缺一句措辞）。仍未通过：MULTI-INTENT-01（多轮政策检索被 POL-02 抢占）、QUA-LATE-01（签收 20 天仍建议“可以提交无理由退货”，业务错误，已被评测器 newly-added 禁令抓到）。
 - 已重建镜像（`docker compose build support-agent` + `--force-recreate`），8000 healthy。
+
+## 2026-12-04 — 多主题问题的检索分解（P5b）
+
+- 现象：`质量问题和无理由退货分别怎么处理？` 单条查询检索出 `POL-02 / POL-03 / QUA-01 / POL-05`，`RET-01` 排第 5 被挤出 top-4，答案只引 `POL-02` 的总览规则。实测距离：POL-02 0.818、POL-03 0.839、QUA-01 0.863、POL-05 0.890、RET-01 0.893。
+- 修法：`build_policy_retrieval_queries` 在「质量问题 + 无理由退货/七天/不喜欢/尺码」同时出现时，除原问题外追加两个短 facet（`质量问题 售后申请 需要凭证 人工审核 15日`、`七天无理由退货 签收时间 商品完好 是否适用`），由检索层的 RRF 融合。单主题问题保持原查询不变（`RET-1001-01` 仍是 1 个 facet）。
+- 效果：同一问题 top-4 变为 `POL-02 / QUA-01 / POL-03 / RET-01`，两条适用规则都进入上下文；第一轮复合问题也同时拿到 `RET-01` 与 `QUA-01`。
+- 验证：`tests/test_rag_query_expansion.py` 新增 3 项（双主题拆分、单主题不拆、已完成+双主题三 facet 共存）；全量 **262 passed / 42s**。
+- 未解决：多轮案例的第二轮仍由 7B 模型概括回答（引 `POL-02` 而未逐条对比），检索已给到正确证据，属生成层问题。

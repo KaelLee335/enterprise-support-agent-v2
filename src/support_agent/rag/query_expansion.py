@@ -3,6 +3,10 @@
 import re
 
 
+QUALITY_TOPIC_PATTERN = re.compile(r"质量|故障|坏了|损坏|失灵|瑕疵")
+NO_REASON_TOPIC_PATTERN = re.compile(r"无理由|七天|7天|七日|不喜欢|尺码|不合适")
+
+
 def build_policy_retrieval_query(question: str) -> str:
     """Expand custom-product + quality + return-shipping questions into facets.
 
@@ -28,12 +32,21 @@ def build_policy_retrieval_queries(question: str) -> list[str]:
     The original user wording retrieves the product/warranty rule. A separate,
     short status facet retrieves POL-08 without diluting either semantic query.
     Results are fused by rank in the retrieval layer.
+
+    A question that asks about a quality problem *and* a no-reason return is two
+    questions. Measured on 2026-12-04, the single fused query put POL-02 and
+    POL-03 ahead of both RET-01 and QUA-01 (RET-01 ranked fifth, outside top-4),
+    so the answer cited the overview policy instead of the two rules that apply.
+    One short facet per topic keeps each rule in its own top-k before ranking.
     """
     completed_order = bool(re.search(r"已完成|标成完成|标为完成|完成状态|订单完成", question))
     aftersale_intent = bool(re.search(r"售后|保修|退货|退款|换货|申请", question))
+    facets = [question]
     if completed_order and aftersale_intent:
-        return [
-            question,
-            "已完成仅表示订单流程完成，不代表失去符合政策的售后资格。",
-        ]
-    return [build_policy_retrieval_query(question)]
+        facets.append("已完成仅表示订单流程完成，不代表失去符合政策的售后资格。")
+    if QUALITY_TOPIC_PATTERN.search(question) and NO_REASON_TOPIC_PATTERN.search(question):
+        facets.append("质量问题 售后申请 需要凭证 人工审核 15日")
+        facets.append("七天无理由退货 签收时间 商品完好 是否适用")
+    if len(facets) == 1:
+        return [build_policy_retrieval_query(question)]
+    return facets

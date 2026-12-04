@@ -44,3 +44,31 @@ def test_retriever_uses_expanded_text_but_preserves_top_k():
 
     assert store.query == build_policy_retrieval_query(QUESTION)
     assert store.requested_k == 4
+
+
+def test_quality_plus_no_reason_question_gets_one_facet_per_topic():
+    question = "质量问题和无理由退货分别怎么处理？"
+
+    facets = build_policy_retrieval_queries(question)
+
+    assert facets[0] == question
+    assert len(facets) == 3
+    assert any("质量问题" in facet and "凭证" in facet for facet in facets)
+    assert any("七天无理由退货" in facet for facet in facets)
+
+
+def test_single_topic_no_reason_question_is_not_split():
+    question = "订单1001是定制商品，签收后我不喜欢，可以七天无理由退货吗？"
+
+    assert build_policy_retrieval_queries(question) == [question]
+
+
+def test_completed_order_and_dual_topic_keep_all_three_facets():
+    question = "订单刚标成已完成，签收10天有质量问题，另外想无理由退货怎么办？"
+
+    facets = build_policy_retrieval_queries(question)
+
+    assert facets[0] == question
+    assert any("已完成仅表示订单流程完成" in facet for facet in facets)
+    assert any("质量问题" in facet for facet in facets)
+    assert any("七天无理由退货" in facet for facet in facets)
