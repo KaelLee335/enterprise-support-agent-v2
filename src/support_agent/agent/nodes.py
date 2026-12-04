@@ -63,6 +63,23 @@ RETURN_ELIGIBILITY_PATTERN = re.compile(
     r"(?:我想|我要|我想要)\s*(?:退货|退款|退换)"
 )
 REFUND_PROGRESS_PATTERN = re.compile(r"(?:到账|到哪|进度|多久|什么时候|何时|几天能)")
+# A permission question is not an instruction. "可以直接退款吗" shares the words of
+# "直接退款" but asks whether it is allowed; on 2026-12-04 routing it to the approval flow
+# answered a policy question with "退款请求需要先提供订单号" and never retrieved the policy.
+PERMISSION_QUESTION_PATTERN = re.compile(
+    r"(?:可以|能否|能不能|可不可以|是否|该不该|算不算).{0,8}(?:退款|退货|退换|退钱|售后)"
+    r"|(?:退款|退货|退换|退钱).{0,6}(?:吗|么|嘛)"
+)
+IMPERATIVE_MARKER_PATTERN = re.compile(
+    r"(?:帮我|请帮|麻烦|给我|替我|现在就|马上|立刻|立即|直接给我|办理|提交|发起)"
+)
+
+
+def _asks_permission_instead_of_action(question: str) -> bool:
+    """True when the wording asks whether something is allowed rather than asking for it."""
+    if not PERMISSION_QUESTION_PATTERN.search(question):
+        return False
+    return IMPERATIVE_MARKER_PATTERN.search(question) is None
 # Eligibility depends on three facts: which order, customised or not, and how long ago it
 # was signed for. If none of them is present the honest answer is a clarification request,
 # not a policy dump that the user has to map onto their own situation.
@@ -103,7 +120,7 @@ def route_request(state: dict[str, Any]) -> dict[str, Any]:
         result = {"intent": "clarify", "order_id": None, "clarify_reason": "invalid_order_id"}
         logger.info("Request routed", extra={"event": "agent_route", "trace_id": state.get("trace_id"), "tenant_id": state.get("tenant_id"), "intent": result["intent"]})
         return result
-    if any(pattern.search(question) for pattern in WRITE_PATTERNS):
+    if any(pattern.search(question) for pattern in WRITE_PATTERNS) and not _asks_permission_instead_of_action(question):
         order_match = ORDER_ID_PATTERN.search(question.upper())
         if re.search(r"(?:改成|设置为).{0,12}(?:已退款|退款成功|已取消)", question):
             result = {"intent": "write_request", "order_id": None}

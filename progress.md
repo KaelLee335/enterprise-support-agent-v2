@@ -985,3 +985,24 @@
 - **工作区里有一批不是我改的文件**：`agent/nodes.py`、`agent/state.py`、`tests/test_dry_run_chat.py`，实现的是 plan-only `dry_run` 通道（正是评测项目 P5e 需要的前置能力）。我没有提交也没有回退它们；也因此提醒一句——刚才重建的镜像里**包含这些未提交的代码**，而 git 里没有，谁要继续动这条线先 `git status` 看清再 build。
 - **20:50 追加（并发写入）**：提交时发现另一 agent 已在同一工作区并行完成 P2.2——`src/support_agent/ticket_metrics.py`（`GET /tickets/metrics`：状态分布、未结时长、首响时长）、`tests/test_ticket_metrics.py`（11 项）、`db.py` / `postgres_db.py` 的聚合查询、`TicketsPage.vue` 四张卡片，并同步改了 `task_plan.md` / `docs/phase2_scope.md` / README。`git add -A` 把它们一起收进了 dry_run 的提交，已 `--amend` 改写说明，注明两件事共用文件、并行产生。含并发代码的全量回归 **325 passed / 79.5s**。教训重复了一遍：这个仓库有第二个写者，提交前必须看 `git status` 的文件清单，`add -A` 会替别人签字。
 - **提交归属提示（20:50 追加）**：本轮 P2.2 的文件被并发运行的另一个 agent 用 `git add -A` 一并提交进了 `d65c7a9`（该提交同时包含它的 plan-only `dry_run` 通道与 `tests/test_dry_run_chat.py`）。我随后只补了 `NEXT_ACTION.md`，又把 `NEXT_ACTION.md` 从索引撤出（它在 `.gitignore` 里，属于 agent 之间的移交笔记，不该进版本库，文件仍在磁盘上）。所以看历史时：**P2.2 的代码在 `d65c7a9` 里，不在 `a320bfe` 里**；`a320bfe` 是一次空壳提交，`f04eb20` 是撤出 NEXT_ACTION 的收尾。没有做历史改写——另一个 agent 可能仍在工作，重写共享历史的风险高于提交信息不准确。
+
+## 2026-12-04 21:10 — P2.3 票据↔Agent Run 关联核对（把「关联」变成可判定字段）
+
+- 交付：`GET /tickets/{ticket_id}/runs`。逐条消息的 `run_id` 被判定为四种之一，不再只当作一个字符串展示：
+  - `linked`：运行存在且**当前调用方能打开**（与 `GET /agent-runs/{run_id}` 同一口径）。
+  - `foreign_run`：运行存在但属于同租户的另一个用户。客服读客户工单就是这个情形——工单可见、客户的运行不可见。**把它报成 missing 会让人去找一个根本不存在的运行**。
+  - `missing_run`：消息带 `run_id` 但同租户内查不到行（演示运行被删、或导入消息的编号来自别的环境）。关联编号指向空处，必须暴露而不是丢弃。
+  - `unlinked`：消息没有 `run_id`（导入语料、人工补录消息）。
+- 三个独立布尔，而不是一个含糊的 ok：`checked`（到底有没有编号可核对）、`resolvable`（编号是否都指向真实行）、`openable`（调用方是否都能打开）。`checked` 是本轮真机核对后才补的：导入的 8 条语料票据消息全无 `run_id`，接口原本返回 `resolvable=true`，读起来像「已核对通过」，实际什么都没核对——这正是「没法证明」被说成「没问题」的另一种写法。
+- 实现：`src/support_agent/ticket_runs.py` 纯函数（判定 + 聚合，可离线测）；`db.ticket_run_links` 用一次 LEFT JOIN 完成消息与运行匹配（按消息逐条查会变成 N 次查询），可见性复用 `fetch_support_ticket` 的 scope；`postgres_db.ticket_run_links` 同口径。运行按 `started_at` 排序并按 `run_id` 去重——**一个对话轮写两条消息（问 + 答）共用同一个 `run_id`，朴素实现会报成两次运行**，用例把 `message_count=2` 钉住。工作台工单详情按消息显示关联状态徽标，并在时间线上方给一行核对摘要。
+- 验证：`tests/test_ticket_runs.py` 15 项（四态判定、去重、排序、两个布尔分离、空工单不算已核对、删除运行后变 missing、跨租户 404、路由未被 `/tickets/{ticket_id}` 遮蔽）；全量 **340 passed / 47.9s**。镜像在 WSL 用 `docker compose build support-agent` 重建并 `up -d`。
+- 真机（客户身份建工单 + 一轮 `/chat`，run `f2f6d883`）：客户视角 `checked/resolvable/openable` 全 true、`linked=2`、一次运行 `message_count=2`；同一条工单用客服身份读得到 `openable=false`、`foreign_run=2`、`runs=[]`、`foreign_run_ids` 里正是该 run，而 `GET /agent-runs/{run_id}` 对客服仍是 404——两个接口口径一致。导入语料票据（`TKT-DEMO-0001/0005`）如预期 `checked=false`。
+
+## 2026-12-04 21:55 — 路由缺陷：「可以退款吗」不等于「帮我退款」
+
+- 由评测项目发现并复现：`NO-EVIDENCE-01`（「定制商品签收5天…**可以直接退款吗**？」）走了审批短路，答复是「退款请求需要先提供订单号；此演示不会执行真实退款」，**没有检索任何政策、没有可观测状态**（状态证据覆盖率 0.00、`tool_names_observed=[]`）。
+- 根因在 `route_request`：`WRITE_PATTERNS` 命中后，只要问题里出现「退款」就直接判 `approval_required`（`agents/nodes.py:112`），而 `WRITE_PATTERNS` 里 `(?:直接|马上|立即)(?:给我)?(?:退款…)` 会匹配到「**可以直接退款**吗」里的「直接退款」。**问「是否允许」和说「替我办」被同一条正则吃掉了。**这不是模型问题，路由在模型之前就定了性。
+- 修法：新增 `_asks_permission_instead_of_action`——命中「可以/能否/能不能/是否/该不该/算不算 + 退款退货售后」或「退款…吗/么/嘛」，且**没有**祈使标记（帮我/请帮/给我/替我/马上/立刻/办理/提交/发起）时，不当作写请求，落回既有政策检索路径。带祈使标记的问句（「能帮我退款吗」）仍走审批，因为那是在要求代办。
+- 验证：`tests/test_route_permission_question.py` 10 项（4 条询问题不得判审批、5 条明确请求必须判审批、1 条「订单1001是定制商品，可以直接退款吗」要求 `order_id` 不丢）；全量 **350 passed / 63.6s**，无回归。
+- 真机前后对比（同 8 条写入型案例，dry_run 通道）：`NO-EVIDENCE-01` 从「无检索、无状态」变成真实政策答复（`search_policy`、覆盖率 0.00→**0.75**、state 可评 True、缺失事实 3→2）；其余 7 条逐项不变（覆盖率、工具、state 全部相同），即**只修了这一处，没有顺带改动别的东西**。全部 8 条的平均状态覆盖率 0.74→0.83，无状态案例 1→0。
+- 未做（需要决策，不擅自改）：答案普遍不出现「15日内」这个窗口。政策 `QUA-01` 原文就写着「签收后 15 日内可以提交质量售后申请」，检索也确实返回了 `QUA-01`（`evidence_ids` 含之），是 7B 在答复里省略了窗口。是否像签收冲突那样给 V2 加一句确定性披露（「适用窗口：签收后 15 日内」），涉及答案口径改动与再一轮真机验证，留给下一轮/用户定。
