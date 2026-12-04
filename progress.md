@@ -932,3 +932,10 @@
 - 顺带清理：`tests/test_aftersale_assessment.py` 有 5 个函数被重复定义、`tests/test_rag_query_expansion.py` 有 1 个，后者静默覆盖前者（被覆盖的副本永远不会执行）。已删除重复块，pytest 收集数不变。
 - 验证：新增 6 项测试，全量 **299 passed / 70.7s**。镜像用 WSL 重建（`docker compose build support-agent` + `up -d --force-recreate`），8000 healthy。
 - 外部评测（6 条只读，Qwen2.5-7B）：`MULTI-INTENT-01` **首次转绿**，连跑两次稳定，答复开头即说明"您提到签收10天，但订单记录显示33天前，以记录为准"。同批 `ORDINARY-RETURN-01` 判红，原因是模型把"不影响再次销售"写成"未被使用或影响再次销售"，否定式改写导致逐字匹配失败——内容正确，措辞不同。没有为了变绿去放宽匹配或改必含事实。
+
+## 2026-12-04 — Phase 2 前置：V1 SQLite 只读盘点（结论与预期相反）
+
+- 起因：`NEXT_ACTION.md` 一直把 Phase 2 标为「V1 SQLite 导入需只读盘点 + dry-run + 批准，等用户定范围」。用户授权自行处理后，本轮把盘点做掉，结论是**没有可导入的数据**。
+- 方法：三份备份（`bak-20261122` v0/7 表、`bak-20261123-*` v0/13 表、`bak-20261130-*` v1/13 表）全部用 SQLite 只读 URI（`mode=ro&immutable=1`）打开，逐表计数与在线库对照。没有写事务、没有 VACUUM、没有迁移、没有删除备份。
+- 结论：V1 的 7 张表全部已在当前 v3 库里，行数不变（`orders` 21、`aftersale_requests` 1、`tenants` 3、`platform_order_states` 1、`customers` 4、`tenant_users` 9）。增长的只有 `agent_runs`（184→508）与审批/webhook 行，那是演示与测试的产物。`support_tickets`/`ticket_messages` 为 0 行，说明没有票据源数据可回。
+- 因此「V1 导入」这个待办不复存在；Phase 2 若还要做，需要的是**目标定义**（票据数据从哪来、真实租户是否接入、V1 前端是否下线），而不是数据搬迁。记录在 `docs/phase2_v1_inventory.md`。
