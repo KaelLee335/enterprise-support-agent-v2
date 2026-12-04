@@ -150,6 +150,56 @@ class TicketMetricsResponse(BaseModel):
     first_response: TicketFirstResponse
 
 
+class TicketRunSummary(BaseModel):
+    """Metadata of an agent run the caller can actually open."""
+
+    run_id: str
+    trace_id: str | None = None
+    intent: str | None = None
+    status: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    message_count: int
+
+
+class TicketRunVerdict(BaseModel):
+    """``checked`` = there was a run id to look at at all.
+
+    Without it a ticket whose messages carry no run ids reports ``resolvable=True`` and
+    reads like "verified"; nothing was verified, there was nothing to check.
+    ``resolvable`` = every run id points at a row; ``openable`` = the caller may open them.
+    A service agent reading a customer's ticket normally gets ``resolvable=True`` with
+    ``openable=False``: the ids are real, the runs belong to someone else.
+    """
+
+    checked: bool
+    resolvable: bool
+    openable: bool
+
+
+class TicketRunMessageCounts(BaseModel):
+    total: int
+    with_run: int
+    by_linkage: dict[str, int]
+
+
+class TicketRunLink(BaseModel):
+    message_id: str | None = None
+    sender_role: str | None = None
+    run_id: str | None = None
+    linkage: Literal["linked", "foreign_run", "missing_run", "unlinked"]
+
+
+class TicketRunsResponse(BaseModel):
+    ticket_id: str
+    verdict: TicketRunVerdict
+    messages: TicketRunMessageCounts
+    runs: list[TicketRunSummary] = Field(default_factory=list)
+    foreign_run_ids: list[str] = Field(default_factory=list)
+    missing_run_ids: list[str] = Field(default_factory=list)
+    links: list[TicketRunLink] = Field(default_factory=list)
+
+
 class ApprovalDecision(BaseModel):
     approved: bool
     comment: str = Field(default="", max_length=1000)

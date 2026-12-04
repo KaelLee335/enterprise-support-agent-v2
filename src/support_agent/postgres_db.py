@@ -1051,6 +1051,64 @@ def ticket_metrics(identity: Any, *, now: datetime | None = None) -> dict[str, A
     return compute_ticket_metrics(rows, now=now)
 
 
+def ticket_run_links(ticket_id: str, identity: Any) -> dict[str, Any] | None:
+    """PostgreSQL counterpart of ``db.ticket_run_links`` — same scope, same verdicts."""
+    scope = _ticket_scope_condition(identity)
+    if scope is None:
+        return None
+    with get_session_factory()() as session:
+        visible = session.scalar(
+            select(SupportTicket.ticket_id).where(
+                SupportTicket.tenant_id == identity.tenant_id,
+                SupportTicket.ticket_id == ticket_id,
+                scope,
+            )
+        )
+        if visible is None:
+            return None
+        statement = (
+            select(
+                TicketMessage.message_id,
+                TicketMessage.sender_role,
+                TicketMessage.run_id,
+                TicketMessage.created_at.label("message_created_at"),
+                AgentRun.run_id.label("resolved_run_id"),
+                AgentRun.user_id.label("run_user_id"),
+                AgentRun.trace_id.label("run_trace_id"),
+                AgentRun.intent.label("run_intent"),
+                AgentRun.status.label("run_status"),
+                AgentRun.started_at.label("run_started_at"),
+                AgentRun.finished_at.label("run_finished_at"),
+            )
+            .select_from(TicketMessage)
+            .outerjoin(
+                AgentRun,
+                and_(
+                    AgentRun.run_id == TicketMessage.run_id,
+                    AgentRun.tenant_id == TicketMessage.tenant_id,
+                ),
+            )
+            .where(
+                TicketMessage.tenant_id == identity.tenant_id,
+                TicketMessage.ticket_id == ticket_id,
+            )
+            .order_by(TicketMessage.created_at, TicketMessage.message_id)
+        )
+        rows = [
+            {
+                key: (value.isoformat() if isinstance(value, datetime) else value)
+                for key, value in row.items()
+            }
+            for row in session.execute(statement).mappings().all()
+        ]
+
+    from support_agent.ticket_runs import summarize_ticket_runs
+
+    return summarize_ticket_runs(
+        rows, ticket_id=ticket_id, caller_user_id=identity.user_id
+    )
+
+
 def bind_support_ticket_thread(ticket_id: str, identity: Any, thread_id: str) -> bool:
     scope = _ticket_scope_condition(identity)
     if scope is None or identity.role not in {"customer", "requester", "service"}:

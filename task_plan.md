@@ -655,4 +655,4 @@ V2 中 LangChain 负责拼接政策回答链：`PromptTemplate → Chat Model �
 - [x] 写 `docs/phase2_scope.md`：三个决策 + P2.1–P2.3 交付项 + 指标口径 + 明确不做的清单。
 - [x] P2.1 票据语料与幂等导入：`data/tickets/demo_tickets.jsonl`、`src/support_agent/ticket_import.py`、`scripts/import_tickets.py`（默认 dry-run，`--apply` 写库，幂等键 `(tenant_id, ticket_id)`，冲突不覆盖）。8 条语料已导入演示库，12 项测试。
 - [x] P2.2 票据运营指标：`GET /tickets/metrics`，按状态分布、未结时长、首响时长，只读、按身份可见范围计算；工单页四张卡片。11 项测试，全量 325 passed（含并发方新增用例）。
-- [ ] P2.3（可选）票据与 Agent Run 关联的展示与核对口径。
+- [x] P2.3 票据与 Agent Run 关联的展示与核对口径：`GET /tickets/{ticket_id}/runs`，逐条消息判定 `linked` / `foreign_run` / `missing_run` / `unlinked`，并给出 `checked` / `resolvable` / `openable` 三个独立布尔（`checked=false` 表示根本没有编号可核对，不能读成「已核对」）。15 项测试，全量 350 passed。

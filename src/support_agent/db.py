@@ -1790,6 +1790,55 @@ def ticket_metrics(
     return compute_ticket_metrics((dict(row) for row in rows), now=now)
 
 
+def ticket_run_links(
+    database_path: Path, ticket_id: str, identity: Any
+) -> dict[str, Any] | None:
+    """Resolve every ``run_id`` on a ticket's messages. ``None`` = ticket not visible.
+
+    Visibility uses ``fetch_support_ticket``'s scope, so this endpoint cannot describe a
+    ticket the caller cannot open. The join is one query rather than one per message: a
+    ticket with N messages would otherwise cost N lookups just to answer "does this id
+    point at anything".
+    """
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.ticket_run_links(ticket_id, identity)
+    scope = _ticket_scope(identity)
+    if scope is None:
+        return None
+    clause, values = scope
+    with closing(connect(database_path)) as connection:
+        owner = connection.execute(
+            "SELECT t.ticket_id FROM support_tickets t WHERE t.tenant_id=? AND t.ticket_id=? AND "
+            + clause,
+            (identity.tenant_id, ticket_id, *values),
+        ).fetchone()
+        if owner is None:
+            return None
+        rows = [
+            dict(row)
+            for row in connection.execute(
+                """SELECT m.message_id, m.sender_role, m.run_id, m.created_at AS message_created_at,
+                          r.run_id AS resolved_run_id, r.user_id AS run_user_id,
+                          r.trace_id AS run_trace_id, r.intent AS run_intent,
+                          r.status AS run_status, r.started_at AS run_started_at,
+                          r.finished_at AS run_finished_at
+                   FROM ticket_messages m
+                   LEFT JOIN agent_runs r
+                     ON r.run_id = m.run_id AND r.tenant_id = m.tenant_id
+                   WHERE m.tenant_id=? AND m.ticket_id=?
+                   ORDER BY m.created_at, m.message_id""",
+                (identity.tenant_id, ticket_id),
+            ).fetchall()
+        ]
+    from support_agent.ticket_runs import summarize_ticket_runs
+
+    return summarize_ticket_runs(
+        rows, ticket_id=ticket_id, caller_user_id=identity.user_id
+    )
+
+
 def fetch_support_ticket(
     database_path: Path, ticket_id: str, identity: Any
 ) -> dict[str, Any] | None:

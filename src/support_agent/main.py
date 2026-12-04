@@ -32,6 +32,7 @@ from support_agent.db import (
     list_support_tickets,
     fetch_support_ticket,
     ticket_metrics,
+    ticket_run_links,
     append_support_ticket_message,
     set_agent_support_ticket_status,
     update_support_ticket_status,
@@ -94,6 +95,7 @@ from support_agent.schemas import (
     TicketStatusRequest,
     TicketResponse,
     TicketMetricsResponse,
+    TicketRunsResponse,
 )
 from support_agent.observability import (
     begin_agent_event_capture, finish_agent_event_capture, configure_logging,
@@ -325,6 +327,23 @@ def get_ticket(
     if ticket is None:
         raise HTTPException(status_code=404, detail="Ticket not found")
     return ticket
+
+
+@app.get("/tickets/{ticket_id}/runs", response_model=TicketRunsResponse)
+def ticket_agent_runs(
+    ticket_id: str,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    """Resolve the ``run_id`` on each ticket message against ``agent_runs``.
+
+    A ``run_id`` is a correlation claim, not proof: this endpoint says whether it points
+    at a row in this tenant (``resolvable``) and whether *this* caller may open that run
+    (``openable``). Those differ for a service agent reading a customer's ticket.
+    """
+    resolved = ticket_run_links(settings.database_path, ticket_id, identity)
+    if resolved is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return resolved
 
 
 @app.post("/tickets/{ticket_id}/messages", response_model=TicketResponse)
