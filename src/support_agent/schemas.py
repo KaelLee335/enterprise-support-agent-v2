@@ -6,6 +6,8 @@ from typing import Literal
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
+    thread_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    ticket_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
 class EvidenceResponse(BaseModel):
@@ -28,15 +30,58 @@ class ChatResponse(BaseModel):
     citations_valid: bool | None = None
     error: str | None = None
     thread_id: str
+    ticket_id: str | None = None
     run_id: str
     trace_id: str
+    action_id: str | None = None
     approval_status: str | None = None
     pending_action: dict[str, Any] | None = None
     events: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class TicketCreateRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=300)
+    customer_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class TicketMessageRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class TicketStatusRequest(BaseModel):
+    status: Literal[
+        "open", "in_progress", "waiting_customer", "waiting_approval", "resolved", "closed"
+    ]
+
+
+class TicketMessageResponse(BaseModel):
+    message_id: str
+    sender_id: str | None = None
+    sender_role: str
+    content: str
+    run_id: str | None = None
+    created_at: str
+
+
+class TicketResponse(BaseModel):
+    ticket_id: str
+    tenant_id: str
+    customer_id: str
+    store_id: str | None = None
+    order_id: str | None = None
+    order_source: str
+    subject: str
+    status: str
+    priority: str
+    thread_id: str | None = None
+    created_at: str
+    updated_at: str
+    messages: list[TicketMessageResponse] = Field(default_factory=list)
+
+
 class ApprovalDecision(BaseModel):
     approved: bool
+    comment: str = Field(default="", max_length=1000)
 
 
 class ApprovalAssignmentRequest(BaseModel):
@@ -52,6 +97,13 @@ class ApprovalResponse(BaseModel):
     thread_id: str
     approval_status: str
     answer: str
+    requester_id: str | None = None
+    actor_id: str | None = None
+    approver_id: str | None = None
+    action_id: str | None = None
+    run_id: str | None = None
+    trace_id: str | None = None
+    resume_status: str | None = None
     pending_action: dict[str, Any] | None = None
     error: str | None = None
     events: list[dict[str, Any]] = Field(default_factory=list)

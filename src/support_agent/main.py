@@ -5,13 +5,16 @@ import os
 import time
 import sqlite3
 import json
+import re
 from contextlib import nullcontext
 from uuid import uuid4
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import ValidationError
+from sqlalchemy import text
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
@@ -24,6 +27,14 @@ from support_agent.db import (
     fetch_aftersale_request,
     fetch_agent_run,
     fetch_order,
+    create_support_ticket as create_ticket_record,
+    list_support_tickets,
+    fetch_support_ticket,
+    append_support_ticket_message,
+    set_agent_support_ticket_status,
+    update_support_ticket_status,
+    bind_support_ticket_thread,
+    append_agent_ticket_message,
     list_orders_for_identity,
     dashboard_for_identity,
     list_agent_runs,
@@ -36,6 +47,10 @@ from support_agent.db import (
     fetch_approval_task_for_identity,
     list_assigned_approval_tasks,
     decide_approval_task,
+    begin_approval_resume,
+    finish_approval_resume,
+    recover_approval_resume_completion,
+    list_approval_task_events,
     assign_approval_task,
     set_tenant_user_role,
     set_service_customer_grant,
@@ -72,6 +87,10 @@ from support_agent.schemas import (
     ChatRequest,
     ChatResponse,
     OrderResponse,
+    TicketCreateRequest,
+    TicketMessageRequest,
+    TicketStatusRequest,
+    TicketResponse,
 )
 from support_agent.observability import (
     begin_agent_event_capture, finish_agent_event_capture, configure_logging,
@@ -83,6 +102,27 @@ from support_agent.schemas import AgentFeedback
 settings = get_settings()
 configure_logging(settings.log_level)
 logger = logging.getLogger(__name__)
+CHAT_ORDER_ID_PATTERN = re.compile(r"(?<![A-Z0-9-])(?:DEMO202611\d{4}|\d{4})(?![A-Z0-9-])")
+
+
+def _question_with_clarification_context(previous_values: dict[str, Any], question: str) -> str:
+    prior_question = str(previous_values.get("question") or "")
+    if not prior_question:
+        return question
+    new_topic_markers = ("另外", "换个问题", "再问一下", "顺便", "还有一个问题", "另一个问题")
+    if any(marker in question for marker in new_topic_markers):
+        return question
+
+    if previous_values.get("intent") == "clarify" and not CHAT_ORDER_ID_PATTERN.search(prior_question.upper()):
+        if CHAT_ORDER_ID_PATTERN.search(question.upper()):
+            return f"{prior_question} {question}".strip()
+
+    conversation = previous_values.get("conversation") or []
+    last_assistant = next((item for item in reversed(conversation) if item.get("role") == "assistant"), None)
+    last_answer = str((last_assistant or {}).get("data", {}).get("answer") or "")
+    if "麻烦补充一下" in last_answer and len(question) <= 120:
+        return f"{prior_question} {question}".strip()
+    return question
 def _resolve_seed_path() -> Path:
     """seed 文件路径解析：源码布局、site-packages 安装、容器内三种场景都要能找到。
 
@@ -133,6 +173,34 @@ def _open_checkpoint_connection(path: Path) -> sqlite3.Connection:
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     application.state.settings = settings
+    if settings.v25_order_storage_backend == "postgres":
+        from support_agent.persistence.database import (
+            dispose_database_engine,
+            get_session_factory,
+        )
+
+        try:
+            sessions = get_session_factory(settings)
+            with sessions() as session:
+                session.execute(text("SELECT 1"))
+                try:
+                    revision = session.execute(
+                        text("SELECT version_num FROM alembic_version")
+                    ).scalar_one_or_none()
+                except Exception as exc:
+                    raise RuntimeError(
+                        "V2.5 PostgreSQL schema is missing; run `alembic upgrade head` first"
+                    ) from exc
+                if revision is None:
+                    raise RuntimeError(
+                        "V2.5 PostgreSQL has no Alembic revision; run `alembic upgrade head` first"
+                    )
+            application.state.v25_order_storage = "postgres"
+        except Exception:
+            dispose_database_engine(settings)
+            raise
+    else:
+        application.state.v25_order_storage = "sqlite"
     settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     connection = _open_checkpoint_connection(settings.checkpoint_path)
     try:
@@ -142,6 +210,10 @@ async def lifespan(application: FastAPI):
         yield
     finally:
         connection.close()
+        if settings.v25_order_storage_backend == "postgres":
+            from support_agent.persistence.database import dispose_database_engine
+
+            dispose_database_engine(settings)
 
 
 app = FastAPI(
@@ -195,6 +267,84 @@ def list_my_orders(
     )
 
 
+@app.get("/tickets", response_model=list[TicketResponse])
+def list_my_tickets(
+    status: str | None = None,
+    limit: int = 50,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> list[dict]:
+    try:
+        return list_support_tickets(settings.database_path, identity, status=status, limit=limit)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@app.post("/tickets", response_model=TicketResponse, status_code=201)
+def create_ticket(
+    body: TicketCreateRequest,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    try:
+        ticket = create_ticket_record(
+            settings.database_path,
+            identity,
+            subject=body.subject,
+            customer_id=body.customer_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {**ticket, "messages": []}
+
+
+@app.get("/tickets/{ticket_id}", response_model=TicketResponse)
+def get_ticket(
+    ticket_id: str,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    ticket = fetch_support_ticket(settings.database_path, ticket_id, identity)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return ticket
+
+
+@app.post("/tickets/{ticket_id}/messages", response_model=TicketResponse)
+def add_ticket_message(
+    ticket_id: str,
+    body: TicketMessageRequest,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    ticket = fetch_support_ticket(settings.database_path, ticket_id, identity)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    if identity.role not in {"customer", "service"}:
+        raise HTTPException(status_code=403, detail="Customer or service role required")
+    if not append_support_ticket_message(
+        settings.database_path, ticket_id, identity, content=body.content
+    ):
+        raise HTTPException(status_code=409, detail="Ticket does not accept messages in its current state")
+    return fetch_support_ticket(settings.database_path, ticket_id, identity)
+
+
+@app.patch("/tickets/{ticket_id}/status", response_model=TicketResponse)
+def change_ticket_status(
+    ticket_id: str,
+    body: TicketStatusRequest,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    ticket = fetch_support_ticket(settings.database_path, ticket_id, identity)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    if identity.role != "service":
+        raise HTTPException(status_code=403, detail="Service role required")
+    if not update_support_ticket_status(
+        settings.database_path, ticket_id, identity, body.status
+    ):
+        raise HTTPException(status_code=409, detail="Invalid Ticket status transition")
+    return fetch_support_ticket(settings.database_path, ticket_id, identity)
+
+
 @app.get("/agent-runs")
 def list_my_agent_runs(
     limit: int = 50, identity: DemoIdentity = Depends(require_demo_identity),
@@ -231,7 +381,9 @@ def search_policy_knowledge(
 
     store = open_configured_policy_store(settings=settings)
     try:
-        results = retrieve_policies(body.question, store=store, top_k=settings.rag_top_k)
+        results = retrieve_policies(
+            body.question, store=store, top_k=settings.rag_top_k, tenant_id=identity.tenant_id
+        )
     finally:
         store = None
     return {
@@ -277,6 +429,52 @@ def get_evaluation_catalog(identity: DemoIdentity = Depends(require_demo_identit
             item["reported_metrics"] = [line.lstrip("- ") for line in lines if re.search(r"Hit@\d|Recall@\d|准确率|通过率", line, re.IGNORECASE)][:10]
         entries.append(item)
     return {"artifacts": entries, "execution_enabled": False, "history_source": "saved_project_artifacts", "note": "开发集、观察到的 OOS 回归集和报告保持分开；当前不提供在线执行或历史运行库。"}
+
+
+@app.get("/evaluation/public-rag")
+def get_public_rag_evaluation(identity: DemoIdentity = Depends(require_demo_identity)) -> dict:
+    """Serve the fixed, approved local public-corpus retrieval report for the demo UI."""
+    report_path = (
+        Path(__file__).resolve().parents[2]
+        / "reports" / "phase3" / "phase3_9_public_rag_evaluation.json"
+    )
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Approved public RAG evaluation is unavailable") from exc
+    return {
+        "benchmark_status": report.get("benchmark_status"),
+        "model": report.get("model"),
+        "model_runtime": report.get("model_runtime"),
+        "top_k": report.get("top_k"),
+        "case_count": report.get("case_count"),
+        "labeled_case_count": report.get("labeled_case_count"),
+        "no_answer_case_count": report.get("no_answer_case_count"),
+        "hit_at_k": report.get("hit_at_k"),
+        "macro_recall_at_k": report.get("macro_recall_at_k"),
+        "mrr": report.get("mrr"),
+        "ndcg_at_k": report.get("ndcg_at_k"),
+        "context_precision_at_k": report.get("approved_observed_case_set_metrics", {}).get("context_precision_at_k"),
+        "context_recall_at_k": report.get("approved_observed_case_set_metrics", {}).get("context_recall_at_k"),
+        "latency_mean_ms": report.get("latency_mean_ms"),
+        "latency_p50_ms": report.get("latency_p50_ms"),
+        "latency_p95_ms": report.get("latency_p95_ms"),
+        "cross_platform_leakage_count": report.get("cross_platform_leakage_count"),
+        "provider_api_calls": report.get("provider_api_calls"),
+        "limitations": report.get("limits", []),
+        "cases": [
+            {
+                key: row.get(key)
+                for key in (
+                    "case_id", "category", "query", "expected_answerability",
+                    "expected_documents", "retrieved_documents", "hit_at_k",
+                    "recall_at_k", "context_precision_at_k", "latency_ms",
+                )
+            }
+            for row in report.get("cases", [])
+        ],
+        "read_only": True,
+    }
 
 
 @app.get("/evaluation/artifacts/{artifact_path:path}")
@@ -588,11 +786,68 @@ def chat(
     identity: DemoIdentity = Depends(require_demo_identity),
 ) -> ChatResponse:
     trace_id = trace_id_var.get() or uuid4().hex
-    thread_id = uuid4().hex
+    ticket: dict[str, Any] | None = None
+    ticket_continuation = False
+    if chat_request.ticket_id:
+        ticket = fetch_support_ticket(settings.database_path, chat_request.ticket_id, identity)
+        if ticket is None:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        if identity.role not in {"customer", "service"}:
+            raise HTTPException(status_code=403, detail="Customer or service role required")
+        if ticket["status"] in {"resolved", "closed"}:
+            raise HTTPException(status_code=409, detail="Ticket is closed")
+        ticket_continuation = bool(ticket.get("thread_id"))
+        if ticket_continuation:
+            if chat_request.thread_id and chat_request.thread_id != ticket["thread_id"]:
+                raise HTTPException(status_code=404, detail="Ticket conversation not found")
+            thread_id = str(ticket["thread_id"])
+        else:
+            if chat_request.thread_id:
+                raise HTTPException(status_code=409, detail="A new Ticket cannot attach to an existing conversation")
+            thread_id = uuid4().hex
+            if not bind_support_ticket_thread(settings.database_path, chat_request.ticket_id, identity, thread_id):
+                raise HTTPException(status_code=409, detail="Ticket conversation was concurrently initialized")
+            ticket["thread_id"] = thread_id
+    else:
+        thread_id = chat_request.thread_id or uuid4().hex
+        ticket_continuation = bool(chat_request.thread_id)
+    graph = request.app.state.support_graph
+    config = {"configurable": {"thread_id": thread_id}}
+    previous_values: dict[str, Any] = {}
+    if ticket_continuation:
+        snapshot = graph.get_state(config)
+        previous_values = dict(snapshot.values or {})
+        if not previous_values and ticket:
+            # A Ticket can survive a process interruption before the first graph
+            # checkpoint. Reuse its bound ID to initialize the missing checkpoint.
+            ticket_continuation = False
+        if ticket_continuation and (
+            not previous_values
+            or previous_values.get("tenant_id") != identity.tenant_id
+            or (ticket and previous_values.get("ticket_id") != chat_request.ticket_id)
+            or (not ticket and previous_values.get("user_id") != identity.user_id)
+        ):
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        if previous_values.get("approval_status") == "pending":
+            raise HTTPException(status_code=409, detail="This conversation is waiting for an approval decision")
+
+    question_for_turn = _question_with_clarification_context(previous_values, chat_request.question)
+    history = list(previous_values.get("conversation") or [])[-40:]
+    history.append({"role": "user", "text": chat_request.question})
+
     run_id = uuid4().hex
     create_agent_run(
         settings.database_path, run_id, trace_id, identity.user_id, identity.tenant_id
     )
+    if ticket and not append_support_ticket_message(
+        settings.database_path, chat_request.ticket_id, identity,
+        content=chat_request.question, run_id=run_id,
+    ):
+        update_agent_run(
+            settings.database_path, run_id, identity, status="failed",
+            error_type="ticket_message_rejected",
+        )
+        raise HTTPException(status_code=409, detail="Ticket does not accept messages in its current state")
     logger.info(
         "Agent run started",
         extra={
@@ -603,7 +858,6 @@ def chat(
             "question_preview": redact_user_input(chat_request.question),
         },
     )
-    config = {"configurable": {"thread_id": thread_id}}
     event_token = begin_agent_event_capture()
     user_scope = hashlib.sha256(
         f"{identity.tenant_id}:{identity.user_id}".encode("utf-8")
@@ -616,16 +870,36 @@ def chat(
             if callbacks:
                 config["callbacks"] = callbacks
                 config["metadata"] = {"langfuse_user_id": user_scope, "langfuse_session_id": thread_id}
-            state = request.app.state.support_graph.invoke({
-                "question": chat_request.question,
+            state = graph.invoke({
+                "question": question_for_turn,
                 "tenant_id": identity.tenant_id,
                 "user_id": identity.user_id,
                 "user_role": identity.role,
-                "customer_id": identity.customer_id,
+                "customer_id": ticket["customer_id"] if ticket else identity.customer_id,
                 "database_path": str(settings.database_path),
                 "thread_id": thread_id,
+                "ticket_id": chat_request.ticket_id,
                 "run_id": run_id,
                 "trace_id": trace_id,
+                "conversation": history,
+                # Clear fields from a previous turn before evaluating this one.
+                "intent": "",
+                "order_id": None,
+                "clarify_reason": None,
+                "refusal_reason": None,
+                "order": None,
+                "shipment": None,
+                "platform_order": None,
+                "platform_logistics": None,
+                "aftersale_eligibility": None,
+                "evidence": [],
+                "answer": "",
+                "citations": [],
+                "citations_valid": False,
+                "error": None,
+                "approval_ready": False,
+                "approval_status": None,
+                "pending_action": None,
             }, config=config)
             if observation is not None:
                 observation.update(output={"intent": state.get("intent"), "status": state.get("approval_status", "completed")})
@@ -642,6 +916,7 @@ def chat(
         raise
     events = finish_agent_event_capture(event_token)
     approval_status = state.get("approval_status")
+    action_id: str | None = None
     if approval_status == "pending":
         order_id = str((state.get("pending_action") or {}).get("order_id") or "")
         scoped_order = fetch_order(settings.database_path, order_id, identity)
@@ -657,13 +932,18 @@ def chat(
                 settings.database_path, identity.tenant_id, customer_id
             ) or identity.user_id
             try:
-                create_approval_task(
+                task = create_approval_task(
                     settings.database_path, task_id=uuid4().hex,
                     tenant_id=identity.tenant_id, order_id=order_id,
                     customer_id=customer_id, requester_id=requester_id,
                     actor_id=identity.user_id, approver_id=approver_id,
                     thread_id=thread_id,
                 )
+                action_id = str(task["task_id"])
+                state["pending_action"] = {
+                    **(state.get("pending_action") or {}),
+                    "action_id": action_id,
+                }
             except PermissionError:
                 state["approval_status"] = "assignment_unavailable"
                 state["answer"] = "当前请求无法安全创建审批任务；未执行退款。"
@@ -682,7 +962,13 @@ def chat(
         intent=state.get("intent"),
         error_type=state.get("error"),
     )
-    return ChatResponse(
+    if ticket:
+        if approval_status == "pending":
+            set_agent_support_ticket_status(
+                settings.database_path, chat_request.ticket_id, identity.tenant_id,
+                thread_id, "waiting_approval",
+            )
+    response = ChatResponse(
         answer=state.get("answer", "暂时无法处理该请求。"),
         intent=state.get("intent", "unknown"),
         order=state.get("order"),
@@ -695,12 +981,50 @@ def chat(
         citations_valid=state.get("citations_valid"),
         error=state.get("error"),
         thread_id=thread_id,
+        ticket_id=chat_request.ticket_id,
         run_id=run_id,
         trace_id=trace_id,
+        action_id=action_id,
         approval_status=state.get("approval_status"),
         pending_action=state.get("pending_action"),
         events=events,
     )
+    history.append({"role": "assistant", "data": response.model_dump(mode="json")})
+    if ticket:
+        append_agent_ticket_message(
+            settings.database_path, chat_request.ticket_id, identity.tenant_id,
+            content=response.answer, thread_id=thread_id, run_id=run_id,
+        )
+    try:
+        graph.update_state(config, {"conversation": history[-40:]})
+    except Exception:
+        logger.exception("Could not persist chat transcript", extra={"event": "chat_transcript_persist_failed", "trace_id": trace_id})
+    return response
+
+
+@app.get("/chat/{thread_id}")
+def get_chat_conversation(
+    thread_id: str, request: Request,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    if not re.fullmatch(r"[a-f0-9]{32}", thread_id):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    graph = request.app.state.support_graph
+    snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
+    values = snapshot.values or {}
+    ticket_id = values.get("ticket_id")
+    ticket_access = False
+    if ticket_id and values.get("tenant_id") == identity.tenant_id:
+        ticket = fetch_support_ticket(settings.database_path, str(ticket_id), identity)
+        ticket_access = bool(ticket and ticket.get("thread_id") == thread_id)
+    same_user = values.get("user_id") == identity.user_id
+    if values.get("tenant_id") != identity.tenant_id or not (same_user or ticket_access):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {
+        "thread_id": thread_id,
+        "conversation": values.get("conversation", []),
+        "approval_status": values.get("approval_status"),
+    }
 
 
 def _approval_snapshot(thread_id: str, tenant_id: str):
@@ -730,6 +1054,12 @@ def get_approval(
         thread_id=thread_id,
         approval_status=values.get("approval_status", "not_pending"),
         answer=values.get("answer", ""),
+        requester_id=task.get("requester_id"), actor_id=task.get("actor_id"),
+        approver_id=task.get("approver_id"),
+        action_id=str(task["task_id"]),
+        run_id=values.get("run_id"),
+        trace_id=values.get("trace_id"),
+        resume_status=task.get("resume_status", "not_started"),
         pending_action=values.get("pending_action"),
         error=values.get("error"),
         question=values.get("question"),
@@ -739,6 +1069,19 @@ def get_approval(
     )
 
 
+@app.get("/approvals/{thread_id}/events")
+def get_approval_events(
+    thread_id: str,
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> list[dict]:
+    if identity.role != "approver":
+        raise HTTPException(status_code=403, detail="Approver role required")
+    events = list_approval_task_events(settings.database_path, thread_id, identity)
+    if events is None:
+        raise HTTPException(status_code=404, detail="Approval request not found")
+    return events
+
+
 @app.get("/approvals")
 def list_my_approval_tasks(
     identity: DemoIdentity = Depends(require_demo_identity),
@@ -746,6 +1089,15 @@ def list_my_approval_tasks(
     if identity.role != "approver":
         raise HTTPException(status_code=403, detail="Approver role required")
     return list_assigned_approval_tasks(settings.database_path, identity)
+
+
+def _reopen_ticket_after_approval(values: dict[str, Any], tenant_id: str) -> None:
+    ticket_id = values.get("ticket_id")
+    thread_id = values.get("thread_id")
+    if ticket_id and thread_id:
+        set_agent_support_ticket_status(
+            settings.database_path, str(ticket_id), tenant_id, str(thread_id), "in_progress"
+        )
 
 
 @app.post("/approvals/{thread_id}/decision", response_model=ApprovalResponse)
@@ -763,20 +1115,78 @@ def decide_approval(
         raise HTTPException(status_code=404, detail="Approval request not assigned to this approver")
     if task["requester_id"] == identity.user_id or task["actor_id"] == identity.user_id:
         raise HTTPException(status_code=403, detail="Requester cannot approve own request")
-    if task["status"] != "pending":
-        raise HTTPException(status_code=409, detail="Approval request is not pending")
+    desired_decision = "approve" if decision.approved else "reject"
+    if task["status"] == "pending":
+        graph, config, snapshot = _approval_snapshot(thread_id, identity.tenant_id)
+        values = snapshot.values
+        if (values.get("order_id") != task["order_id"]
+                or values.get("tenant_id") != task["tenant_id"]
+                or values.get("user_id") != task["actor_id"]
+                or str((values.get("pending_action") or {}).get("order_id")) != task["order_id"]
+                or not snapshot.next):
+            raise HTTPException(status_code=409, detail="Approval checkpoint does not match assigned task")
+        task = decide_approval_task(
+            settings.database_path, task["task_id"], identity,
+            approved=decision.approved, comment=decision.comment.strip(),
+        )
+        if task is None:
+            task = fetch_approval_task_for_identity(settings.database_path, thread_id, identity)
+            if task is None or task.get("decision") != desired_decision:
+                raise HTTPException(status_code=409, detail="Approval task was already processed")
+    elif task.get("decision") != desired_decision:
+        raise HTTPException(status_code=409, detail="Approval request was processed with a different decision")
+
     graph, config, snapshot = _approval_snapshot(thread_id, identity.tenant_id)
     values = snapshot.values
+    expected_status = "approved_demo" if decision.approved else "rejected"
     if (values.get("tenant_id") != task["tenant_id"]
             or values.get("user_id") != task["actor_id"]
-            or str((values.get("pending_action") or {}).get("order_id")) != task["order_id"]
-            or not snapshot.next):
+            or str((values.get("pending_action") or {}).get("order_id")) != task["order_id"]):
         raise HTTPException(status_code=409, detail="Approval checkpoint does not match assigned task")
-    consumed = decide_approval_task(
-        settings.database_path, task["task_id"], identity, approved=decision.approved
-    )
-    if consumed is None:
-        raise HTTPException(status_code=409, detail="Approval task was already processed")
+    if not snapshot.next and values.get("approval_status") == expected_status and task.get("resume_status") != "completed":
+        # LangGraph may have committed its checkpoint while the HTTP response or
+        # process was lost. Reconcile the durable task with that authoritative state.
+        if recover_approval_resume_completion(settings.database_path, task["task_id"], identity):
+            _reopen_ticket_after_approval(values, identity.tenant_id)
+            run_id = values.get("run_id")
+            if run_id:
+                update_agent_run_system(
+                    settings.database_path, run_id, identity.tenant_id,
+                    status="completed", intent=values.get("intent"), error_type=values.get("error"),
+                )
+            return ApprovalResponse(
+                thread_id=thread_id, action_id=str(task["task_id"]),
+                requester_id=task.get("requester_id"), actor_id=task.get("actor_id"),
+                approver_id=task.get("approver_id"),
+                run_id=run_id, trace_id=values.get("trace_id"),
+                approval_status=expected_status, answer=values.get("answer", ""),
+                resume_status="completed",
+            )
+    if task.get("resume_status") == "completed":
+        if values.get("approval_status") != expected_status or snapshot.next:
+            raise HTTPException(status_code=409, detail="Completed approval does not match checkpoint state")
+        _reopen_ticket_after_approval(values, identity.tenant_id)
+        return ApprovalResponse(
+            thread_id=thread_id, action_id=str(task["task_id"]),
+            requester_id=task.get("requester_id"), actor_id=task.get("actor_id"),
+            approver_id=task.get("approver_id"),
+            run_id=values.get("run_id"), trace_id=values.get("trace_id"),
+            approval_status=expected_status, answer=values.get("answer", ""),
+            resume_status="completed",
+        )
+    attempt = begin_approval_resume(settings.database_path, task["task_id"], identity)
+    if attempt is None:
+        refreshed = fetch_approval_task_for_identity(settings.database_path, thread_id, identity)
+        if refreshed and refreshed.get("resume_status") == "completed" and not snapshot.next:
+            return ApprovalResponse(
+                thread_id=thread_id, action_id=str(refreshed["task_id"]),
+                requester_id=refreshed.get("requester_id"), actor_id=refreshed.get("actor_id"),
+                approver_id=refreshed.get("approver_id"),
+                run_id=values.get("run_id"), trace_id=values.get("trace_id"),
+                approval_status=expected_status, answer=values.get("answer", ""),
+                resume_status="completed",
+            )
+        raise HTTPException(status_code=409, detail="Approval decision is already being resumed; refresh shortly")
     logger.info(
         "Demo approval decision received",
         extra={
@@ -790,7 +1200,41 @@ def decide_approval(
             "approval_decision": decision.approved,
         },
     )
-    result = graph.invoke(Command(resume={"approved": decision.approved}), config=config)
+    if not snapshot.next:
+        if values.get("approval_status") != expected_status:
+            finish_approval_resume(
+                settings.database_path, task["task_id"], attempt["resume_attempt_id"], identity,
+                succeeded=False, error_type="checkpoint_state_mismatch",
+            )
+            raise HTTPException(status_code=409, detail="Approval checkpoint is no longer resumable")
+        result = values
+    else:
+        try:
+            result = graph.invoke(Command(resume={"approved": decision.approved}), config=config)
+        except Exception as exc:
+            finish_approval_resume(
+                settings.database_path, task["task_id"], attempt["resume_attempt_id"], identity,
+                succeeded=False, error_type=type(exc).__name__,
+            )
+            if values.get("run_id"):
+                update_agent_run_system(
+                    settings.database_path, values["run_id"], identity.tenant_id,
+                    status="failed", intent=values.get("intent"), error_type=type(exc).__name__,
+                )
+            logger.exception("Approval decision persisted but graph resume failed")
+            raise HTTPException(status_code=503, detail="Decision recorded; Agent resume failed and can be retried") from exc
+    resumed = result.get("approval_status") == expected_status
+    resume_persisted = finish_approval_resume(
+        settings.database_path, task["task_id"], attempt["resume_attempt_id"], identity,
+        succeeded=resumed, error_type=None if resumed else "resume_result_mismatch",
+    )
+    if not resume_persisted:
+        refreshed = fetch_approval_task_for_identity(settings.database_path, thread_id, identity)
+        if not refreshed or refreshed.get("resume_status") != "completed":
+            raise HTTPException(status_code=503, detail="Agent resumed but recovery status was not confirmed; retry safely")
+    if not resumed:
+        raise HTTPException(status_code=503, detail="Decision recorded; Agent did not reach the expected final state")
+    _reopen_ticket_after_approval(result, identity.tenant_id)
     run_id = result.get("run_id")
     if run_id:
         update_agent_run_system(
@@ -805,6 +1249,12 @@ def decide_approval(
         thread_id=thread_id,
         approval_status=result.get("approval_status", "unknown"),
         answer=result.get("answer", "Approval decision recorded."),
+        requester_id=task.get("requester_id"), actor_id=task.get("actor_id"),
+        approver_id=task.get("approver_id"),
+        action_id=str(task["task_id"]),
+        run_id=run_id,
+        trace_id=result.get("trace_id"),
+        resume_status="completed",
         pending_action=result.get("pending_action"),
         error=result.get("error"),
     )

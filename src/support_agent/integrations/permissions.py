@@ -38,6 +38,14 @@ def can_access_order(identity: DemoIdentity, order: PlatformOrder, database_path
         return False
     if order.store_id not in _STORES_BY_TENANT.get(identity.tenant_id, set()):
         return False
+    # Keep MockShop authorization on the same configured persistence backend as
+    # the rest of the V2.5 business data. The SQLite branch remains the default.
+    from support_agent.db import _use_postgres
+
+    if _use_postgres():
+        from support_agent.postgres_db import can_access_platform_order
+
+        return can_access_platform_order(identity, order)
     role = "customer" if identity.role == "requester" else identity.role
     with connect(database_path) as connection:
         if role == "customer":

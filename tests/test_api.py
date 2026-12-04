@@ -25,6 +25,163 @@ def test_health_and_swagger_routes(client):
     assert client.get("/openapi.json").status_code == 200
 
 
+def test_ticket_customer_scope_and_service_grants(client):
+    customer = {"Authorization": "Bearer demo-a-local-token"}
+    service = {"Authorization": "Bearer demo-a-service-local-token"}
+    foreign = {"Authorization": "Bearer legacy-demo-local-token"}
+    created = client.post("/tickets", json={"subject": "订单售后咨询"}, headers=customer)
+    assert created.status_code == 201
+    ticket_id = created.json()["ticket_id"]
+    assert created.json()["customer_id"] == "customer-demo-a"
+    assert client.get(f"/tickets/{ticket_id}", headers=customer).status_code == 200
+    assert client.get(f"/tickets/{ticket_id}", headers=foreign).status_code == 404
+    assert client.get("/tickets", headers=foreign).json() == []
+    assert client.get(f"/tickets/{ticket_id}", headers=service).status_code == 200
+
+    denied = client.post(
+        "/tickets", json={"subject": "越权代办", "customer_id": "customer-demo-c"},
+        headers=service,
+    )
+    assert denied.status_code == 403
+
+
+def test_ticket_chat_persists_messages_and_keeps_bound_thread(client):
+    headers = {"Authorization": "Bearer demo-a-local-token"}
+    created = client.post("/tickets", json={"subject": "订单状态咨询"}, headers=headers)
+    ticket_id = created.json()["ticket_id"]
+    first = client.post(
+        "/chat", json={"question": "查一下订单", "ticket_id": ticket_id}, headers=headers
+    )
+    assert first.status_code == 200
+    assert first.json()["ticket_id"] == ticket_id
+    assert first.json()["intent"] == "clarify"
+
+    second = client.post(
+        "/chat",
+        json={"question": "1001", "ticket_id": ticket_id, "thread_id": first.json()["thread_id"]},
+        headers=headers,
+    )
+    assert second.status_code == 200
+    assert second.json()["thread_id"] == first.json()["thread_id"]
+    messages = client.get(f"/tickets/{ticket_id}", headers=headers).json()["messages"]
+    assert [message["sender_role"] for message in messages] == [
+        "customer", "agent", "customer", "agent",
+    ]
+    assert [message["run_id"] for message in messages if message["sender_role"] != "agent"] == [
+        first.json()["run_id"], second.json()["run_id"],
+    ]
+
+
+def test_admin_has_no_automatic_ticket_access_and_only_service_changes_status(client):
+    customer = {"Authorization": "Bearer demo-a-local-token"}
+    admin = {"Authorization": "Bearer demo-a-admin-local-token"}
+    service = {"Authorization": "Bearer demo-a-service-local-token"}
+    ticket = client.post("/tickets", json={"subject": "测试"}, headers=customer).json()
+    ticket_id = ticket["ticket_id"]
+    assert client.get("/tickets", headers=admin).status_code == 403
+    assert client.get(f"/tickets/{ticket_id}", headers=admin).status_code == 404
+    assert client.patch(
+        f"/tickets/{ticket_id}/status", json={"status": "in_progress"}, headers=customer
+    ).status_code == 403
+    changed = client.patch(
+        f"/tickets/{ticket_id}/status", json={"status": "in_progress"}, headers=service
+    )
+    assert changed.status_code == 200
+    assert changed.json()["status"] == "in_progress"
+
+
+def test_approver_ticket_visibility_follows_assigned_approval_thread(client):
+    requester = {"Authorization": "Bearer demo-a-local-token"}
+    approver = {"Authorization": "Bearer demo-a-approver-local-token"}
+    other_approver = {"Authorization": "Bearer demo-a-approver-alt-local-token"}
+    ticket = client.post("/tickets", json={"subject": "退款审批"}, headers=requester).json()
+    response = client.post(
+        "/chat",
+        json={"question": "帮我申请订单1001退款", "ticket_id": ticket["ticket_id"]},
+        headers=requester,
+    )
+    assert response.status_code == 200
+    assert response.json()["approval_status"] == "pending"
+    assert client.get(f"/tickets/{ticket['ticket_id']}", headers=approver).status_code == 200
+    assert client.get(f"/tickets/{ticket['ticket_id']}", headers=other_approver).status_code == 404
+    requester_ticket = client.get(f"/tickets/{ticket['ticket_id']}", headers=requester)
+    assert requester_ticket.json()["status"] == "waiting_approval"
+
+
+def test_authorized_service_and_customer_can_continue_the_same_ticket_thread(client):
+    service = {"Authorization": "Bearer demo-a-service-local-token"}
+    customer = {"Authorization": "Bearer demo-a-local-token"}
+    created = client.post(
+        "/tickets", json={"subject": "客户订单咨询", "customer_id": "customer-demo-a"},
+        headers=service,
+    )
+    assert created.status_code == 201
+    ticket_id = created.json()["ticket_id"]
+    first = client.post(
+        "/chat", json={"ticket_id": ticket_id, "question": "查一下订单1001"}, headers=service
+    )
+    assert first.status_code == 200
+    assert first.json()["order"]["owner_customer_id"] == "customer-demo-a"
+    thread_id = first.json()["thread_id"]
+    assert client.get(f"/chat/{thread_id}", headers=customer).status_code == 200
+    second = client.post(
+        "/chat", json={"ticket_id": ticket_id, "thread_id": thread_id, "question": "再查一下订单1001状态"},
+        headers=customer,
+    )
+    assert second.status_code == 200
+    assert second.json()["order"]["owner_customer_id"] == "customer-demo-a"
+    messages = client.get(f"/tickets/{ticket_id}", headers=service).json()["messages"]
+    assert [message["sender_role"] for message in messages] == ["service", "agent", "customer", "agent"]
+
+
+def test_chat_thread_continues_clarification_and_restores_transcript(client):
+    headers = {"Authorization": "Bearer demo-a-local-token"}
+    first = client.post("/chat", json={"question": "我想看看订单状态"}, headers=headers)
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["intent"] == "clarify"
+
+    second = client.post(
+        "/chat", json={"question": "1001", "thread_id": first_body["thread_id"]}, headers=headers
+    )
+    assert second.status_code == 200
+    assert second.json()["thread_id"] == first_body["thread_id"]
+    assert second.json()["intent"] == "order_lookup"
+    assert second.json()["order"]["order_id"] == "1001"
+
+    restored = client.get(f"/chat/{first_body['thread_id']}", headers=headers)
+    assert restored.status_code == 200
+    transcript = restored.json()["conversation"]
+    assert [item["role"] for item in transcript] == ["user", "assistant", "user", "assistant"]
+    assert transcript[0]["text"] == "我想看看订单状态"
+    assert transcript[2]["text"] == "1001"
+    assert transcript[3]["data"]["intent"] == "order_lookup"
+
+
+def test_chat_thread_is_hidden_from_other_identity(client):
+    first = client.post(
+        "/chat", json={"question": "我想看看订单状态"},
+        headers={"Authorization": "Bearer demo-a-local-token"},
+    ).json()
+    foreign = client.get(
+        f"/chat/{first['thread_id']}",
+        headers={"Authorization": "Bearer legacy-demo-local-token"},
+    )
+    assert foreign.status_code == 404
+
+
+def test_chat_cannot_continue_thread_waiting_for_approval(client):
+    headers = {"Authorization": "Bearer demo-a-local-token"}
+    pending = client.post(
+        "/chat", json={"question": "帮我申请订单1001退款"}, headers=headers
+    ).json()
+    assert pending["approval_status"] == "pending"
+    continuation = client.post(
+        "/chat", json={"question": "还有什么进度？", "thread_id": pending["thread_id"]}, headers=headers
+    )
+    assert continuation.status_code == 409
+
+
 def test_order_is_returned_only_for_matching_tenant(client):
     own = client.get("/orders/1001", headers={"Authorization": "Bearer demo-a-local-token"})
     foreign = client.get("/orders/1001", headers={"Authorization": "Bearer legacy-demo-local-token"})
@@ -226,6 +383,21 @@ def test_knowledge_and_evaluation_pages_are_backed_by_existing_assets(client):
     assert catalog.json()["execution_enabled"] is False
 
 
+def test_public_rag_evaluation_endpoint_serves_approved_read_only_report(client):
+    headers = {"Authorization": "Bearer demo-a-local-token"}
+    response = client.get("/evaluation/public-rag", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["benchmark_status"] == "user_approved_observed_not_blind"
+    assert body["case_count"] == 30
+    assert body["hit_at_k"] == 1.0
+    assert body["macro_recall_at_k"] == 1.0
+    assert body["provider_api_calls"] == 0
+    assert body["read_only"] is True
+    assert len(body["cases"]) == 30
+    assert client.get("/evaluation/public-rag").status_code == 401
+
+
 def test_langfuse_off_status_and_feedback_fail_closed_without_external_call(client):
     headers = {"Authorization": "Bearer demo-a-local-token"}
     run = client.post("/chat", json={"question": "查订单1001"}, headers=headers).json()
@@ -297,6 +469,7 @@ def test_refund_approval_pauses_resumes_and_never_changes_order(client):
         f"/approvals/{thread_id}/decision",
         json={
             "approved": True,
+            "comment": "已核对证据，可继续演示。",
             "task_id": "forged-task-id",
             "order_id": "2006",
             "approver_id": "user-demo-b-approver",
@@ -306,6 +479,9 @@ def test_refund_approval_pauses_resumes_and_never_changes_order(client):
     status = client.get(
         f"/approvals/{thread_id}", headers={"Authorization": "Bearer demo-a-approver-local-token"}
     )
+    events = client.get(
+        f"/approvals/{thread_id}/events", headers={"Authorization": "Bearer demo-a-approver-local-token"}
+    )
     order = client.get("/orders/1001", headers={"Authorization": "Bearer demo-a-local-token"})
 
     assert decision.status_code == 200
@@ -313,6 +489,13 @@ def test_refund_approval_pauses_resumes_and_never_changes_order(client):
     assert decision.json()["approval_status"] == "approved_demo"
     assert "未执行真实退款" in decision.json()["answer"]
     assert status.json()["approval_status"] == "approved_demo"
+    assert pending_data["action_id"] == status.json()["action_id"]
+    assert status.json()["run_id"] == pending_data["run_id"]
+    assert status.json()["trace_id"] == pending_data["trace_id"]
+    assert status.json()["resume_status"] == "completed"
+    assert any(event["details"].get("comment") == "已核对证据，可继续演示。" for event in events.json())
+    assert [event["type"] for event in events.json()].count("resume_started") == 1
+    assert [event["type"] for event in events.json()].count("resume_completed") == 1
     assert order.json()["status"] == "已完成"
 
 
@@ -329,7 +512,7 @@ def test_chat_creates_pending_approval_for_natural_application_phrase(client):
     assert response.json()["pending_action"]["order_id"] == "1001"
 
 
-def test_refund_approval_rejects_duplicate_decision(client):
+def test_refund_approval_replays_same_decision_idempotently(client):
     pending = client.post(
         "/chat",
         json={"question": "帮我给订单 1001 直接退款"},
@@ -343,11 +526,84 @@ def test_refund_approval_rejects_duplicate_decision(client):
     )
     duplicate = client.post(
         f"/approvals/{thread_id}/decision",
-        json={"approved": True},
+        json={"approved": False},
         headers={"Authorization": "Bearer demo-a-approver-local-token"},
     )
 
-    assert duplicate.status_code == 409
+    assert duplicate.status_code == 200
+    assert duplicate.json()["resume_status"] == "completed"
+
+
+def test_approval_resume_failure_is_persisted_and_same_decision_can_retry(client, monkeypatch):
+    headers = {"Authorization": "Bearer demo-a-approver-local-token"}
+    pending = client.post(
+        "/chat", json={"question": "帮我给订单 1001 直接退款"},
+        headers={"Authorization": "Bearer demo-a-local-token"},
+    ).json()
+    thread_id = pending["thread_id"]
+    graph = client.app.state.support_graph
+    original_invoke = graph.invoke
+
+    def fail_resume(*args, **kwargs):
+        raise RuntimeError("simulated checkpoint resume outage")
+
+    monkeypatch.setattr(graph, "invoke", fail_resume)
+    failed = client.post(
+        f"/approvals/{thread_id}/decision", json={"approved": True, "comment": "审核通过"},
+        headers=headers,
+    )
+    assert failed.status_code == 503
+    details = client.get(f"/approvals/{thread_id}", headers=headers).json()
+    assert details["approval_status"] == "pending"
+    assert details["resume_status"] == "failed"
+
+    monkeypatch.setattr(graph, "invoke", original_invoke)
+    retried = client.post(
+        f"/approvals/{thread_id}/decision", json={"approved": True}, headers=headers,
+    )
+    assert retried.status_code == 200
+    assert retried.json()["approval_status"] == "approved_demo"
+    assert retried.json()["resume_status"] == "completed"
+    events = client.get(f"/approvals/{thread_id}/events", headers=headers).json()
+    event_types = [event["type"] for event in events]
+    assert "resume_failed" in event_types
+    assert event_types.count("resume_started") == 2
+    assert "resume_completed" in event_types
+
+
+def test_retry_reconciles_checkpoint_when_response_state_write_is_lost(client, monkeypatch):
+    pending = client.post(
+        "/chat", json={"question": "帮我给订单 1001 直接退款"},
+        headers={"Authorization": "Bearer demo-a-local-token"},
+    ).json()
+    thread_id = pending["thread_id"]
+    original_finish = main.finish_approval_resume
+
+    # Simulate a lost persistence acknowledgment after LangGraph consumed resume.
+    monkeypatch.setattr(main, "finish_approval_resume", lambda *args, **kwargs: False)
+    headers = {"Authorization": "Bearer demo-a-approver-local-token"}
+    first = client.post(f"/approvals/{thread_id}/decision", json={"approved": True}, headers=headers)
+    assert first.status_code == 503
+    assert client.get(f"/approvals/{thread_id}", headers=headers).json()["resume_status"] == "running"
+
+    monkeypatch.setattr(main, "finish_approval_resume", original_finish)
+    retried = client.post(f"/approvals/{thread_id}/decision", json={"approved": True}, headers=headers)
+    assert retried.status_code == 200
+    assert retried.json()["resume_status"] == "completed"
+    events = client.get(f"/approvals/{thread_id}/events", headers=headers).json()
+    assert [event["type"] for event in events].count("resume_completed") == 1
+
+
+def test_approval_event_timeline_is_assignee_only(client):
+    pending = client.post(
+        "/chat", json={"question": "帮我给订单 1001 直接退款"},
+        headers={"Authorization": "Bearer demo-a-local-token"},
+    ).json()
+    thread_id = pending["thread_id"]
+    requester = client.get(f"/approvals/{thread_id}/events", headers={"Authorization": "Bearer demo-a-local-token"})
+    foreign_approver = client.get(f"/approvals/{thread_id}/events", headers={"Authorization": "Bearer demo-a-approver-alt-local-token"})
+    assert requester.status_code == 403
+    assert foreign_approver.status_code == 404
 
 
 def test_approver_role_is_required_and_approver_is_a_distinct_demo_user(client):
