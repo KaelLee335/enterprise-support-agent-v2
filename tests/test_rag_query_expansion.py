@@ -74,15 +74,6 @@ def test_completed_order_and_dual_topic_keep_all_three_facets():
     assert any("七天无理由退货" in facet for facet in facets)
 
 
-def test_denied_quality_issue_does_not_pull_the_quality_policy():
-    from support_agent.rag.query_expansion import build_policy_retrieval_queries
-
-    facets = build_policy_retrieval_queries(
-        "普通商品签收3天，没有质量问题，只是尺码不合适，想七天无理由退货。"
-    )
-    assert facets[0] == "普通商品签收3天，只是尺码不合适，想七天无理由退货。"
-    assert len(facets) == 2
-    assert all("凭证" not in facet for facet in facets)
 
 
 def test_denied_quality_issue_does_not_pull_the_quality_policy():

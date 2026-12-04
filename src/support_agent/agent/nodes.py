@@ -12,7 +12,12 @@ from support_agent.integrations.errors import IntegrationError, IntegrationNotFo
 from support_agent.integrations.factory import create_mock_shop_adapter
 from support_agent.integrations.tools import build_mockshop_tools
 from support_agent.auth import DemoIdentity
-from support_agent.agent.eligibility import assess_aftersale, describe_assessment
+from support_agent.agent.eligibility import (
+    assess_aftersale,
+    describe_assessment,
+    describe_days_conflict,
+    describe_window_gap,
+)
 from support_agent.rag.answer import create_siliconflow_chat_model, generate_answer_from_evidence
 from support_agent.rag.retrieval import (
     RetrievedPolicy,
@@ -547,8 +552,17 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             "citations": result.citations,
             "citations_valid": False,
         }
+    # A customer who says "signed for 10 days" and is told "33 days" needs to see the
+    # disagreement, not just the verdict. The model had this fact and dropped it — same for
+    # the closed 15-day window, which the answer skipped while still inviting a claim.
+    notes = [
+        describe_days_conflict(assessment),
+        describe_window_gap(assessment, result.answer),
+    ]
+    notes = [note for note in notes if note]
+    answer = "\n\n".join([*notes, result.answer]) if notes else result.answer
     return {
-        "answer": result.answer,
+        "answer": answer,
         "citations": result.citations,
         "citations_valid": True,
     }

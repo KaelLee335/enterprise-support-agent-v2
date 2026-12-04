@@ -922,3 +922,13 @@
 - 修法：`tests/conftest.py` 增加 `pytest_configure`，在 `tmp_path_factory` 读取 `--basetemp` 之前给它加进程号后缀（`.pytest-tmp-<pid>`），顺带按「24 小时前」清理同类残留。清理只匹配纯数字后缀，不动 `.pytest-tmp-v21`（ACL deny-all）与 `.pytest-tmp-approval-*` 等历史目录。
 - 验证：并发两跑均 **293 passed / 43s**；单跑 293 passed / 42.2s。提交 `0c7c06f`。
 - 适用范围：这条修复针对本机「多个 agent 会同时跑测试」的环境事实（前几轮已多次发生），对 CI 单进程运行无影响。
+
+## 2026-12-04 — 签收天数冲突与窗口结论改为确定性披露
+
+- 背景：`MULTI-INTENT-01`（客户自述"签收10天"，订单记录 33 天）连续三轮是外部评测里唯一的红案例。此前结论是"数据与案例期望冲突，等用户裁决"；本轮两边一起处理：评测侧把期望改成按订单记录（两窗口均关闭），服务侧补上两处本该说而没说的话。
+- 缺陷一：`describe_assessment` 早已把「客户自述 10 天与订单记录不一致，以记录为准，请客户核对」作为事实行交给回答模型，但实测 7B 直接忽略——答复只写"已签收33天"，完全不提客户刚说的 10 天。客户无法判断该信哪个，等于被告知"你记错了"却没人说这句话。
+- 缺陷二：15 天质量窗口已关闭时，答复仍然邀请"提交质量售后申请"，却不说明窗口已过。`quality_claim_within_window: false` 在响应状态里，散文里丢了。
+- 修法：`agent/eligibility.py` 新增两个纯函数——`describe_days_conflict`（自述与记录不一致时给出一句话，同时点出两个天数和订单号）与 `describe_window_gap`（窗口已关但答复未提 15 日时补一句，并说明 QUA-01 只规定窗口内的流程）。`generate_policy_answer` 把它们非空的结果前置到答复，模型散文本身不改。`describe_window_gap` 只在「客户确实问了质量问题 + 窗口已关 + 答复里没有出现 15 日」时触发，纯无理由退货问题不会被塞进质量窗口说明。
+- 顺带清理：`tests/test_aftersale_assessment.py` 有 5 个函数被重复定义、`tests/test_rag_query_expansion.py` 有 1 个，后者静默覆盖前者（被覆盖的副本永远不会执行）。已删除重复块，pytest 收集数不变。
+- 验证：新增 6 项测试，全量 **299 passed / 70.7s**。镜像用 WSL 重建（`docker compose build support-agent` + `up -d --force-recreate`），8000 healthy。
+- 外部评测（6 条只读，Qwen2.5-7B）：`MULTI-INTENT-01` **首次转绿**，连跑两次稳定，答复开头即说明"您提到签收10天，但订单记录显示33天前，以记录为准"。同批 `ORDINARY-RETURN-01` 判红，原因是模型把"不影响再次销售"写成"未被使用或影响再次销售"，否定式改写导致逐字匹配失败——内容正确，措辞不同。没有为了变绿去放宽匹配或改必含事实。

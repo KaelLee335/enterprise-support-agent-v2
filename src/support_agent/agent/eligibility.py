@@ -207,3 +207,52 @@ def describe_assessment(assessment: dict[str, Any]) -> str:
     if assessment.get("evidence_required"):
         lines.append("质量问题需客户提供凭证，并由人工审核，不能承诺一定受理")
     return "；".join(lines)
+
+
+def describe_days_conflict(assessment: dict[str, Any]) -> str:
+    """Name a customer's self-reported receipt time that contradicts the order record.
+
+    ``describe_assessment`` already hands this line to the answering model, and on
+    2026-12-04 the model dropped it: the reply said "signed for 33 days" without
+    acknowledging that the customer had just said 10. Silently overriding someone's own
+    statement reads as not listening, so this sentence is prepended to the answer rather
+    than left to the model's discretion.
+    """
+    if not assessment.get("days_conflict"):
+        return ""
+    stated = assessment.get("stated_days")
+    recorded = assessment.get("days_since_received")
+    if stated is None or recorded is None:
+        return ""
+    order_id = assessment.get("order_id")
+    reference = f"订单 {order_id} 的" if order_id else "订单"
+    return (
+        f"您提到签收 {stated} 天，但{reference}签收记录显示是 {recorded} 天前；"
+        "以下判断以订单记录为准，请您核对签收日期。"
+    )
+
+
+def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
+    """A sentence for a closed quality window that the answer failed to mention.
+
+    Same failure mode as ``describe_days_conflict``: the assessment says the 15-day window
+    is closed, the model writes "submit a claim and we will review it" without saying the
+    window expired. Leaving that out invites a claim the policy does not promise, so the
+    verdict is stated when the prose drops it.
+    """
+    if assessment.get("quality_claim_within_window") is not False:
+        return ""
+    # Only when the customer actually asked about quality; a pure no-reason-return question
+    # does not need the quality window explained to it.
+    if assessment.get("evidence_required") is not True:
+        return ""
+    days = assessment.get("days_since_received")
+    if days is None:
+        return ""
+    folded = answer.replace(" ", "").replace("天", "日")
+    if "15日" in folded:
+        return ""
+    return (
+        f"按订单记录，签收 {days} 日已超过 15 日质量售后窗口；"
+        "QUA-01 只规定 15 日内可以提交申请，窗口外的处理方式需联系人工确认。"
+    )
