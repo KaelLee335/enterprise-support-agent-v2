@@ -873,3 +873,13 @@
 - 根因：CI 用 apt 装的 `pg_dump/pg_restore` 版本高于服务端（pgvector:pg16）。PG17 的 pg_dump 会在 dump 里写入 `SET transaction_timeout`，PG16 服务端不认，restore 直接失败。属于**客户端/服务端版本错配**，与业务代码无关。
 - 修法：删掉 `apt-get install postgresql-client`，改用服务容器自带的同版本工具 —— 该脚本本来就支持 `V25_PG_DOCKER_CONTAINER` 走 `docker exec`，在 CI 里传 `${{ job.services.postgres.id }}` 与 `V25_PG_USER=esa25`。本机用 `esa25-pgvector` 验证同路径：`isolated_upgrade_head / idempotent_seed / custom_backup_created(64096B) / isolated_downgrade_base / reupgrade+drift / backup_restore / configured_esa25_public_schema=UNCHANGED` 全部 PASS。
 - 远端 CI 转绿（run 47279996094 之后的 5954f88：`pytest` 与 `postgres-persistence` 两个作业均 success）。`NEXT_ACTION.md` 已把 push/CI 标为完成，并把外部评测发现的「复合意图路由」列为下一处最高价值代码修复（附问题样例与验证方式）。
+
+## 2026-12-04 — 修复复合意图路由（评测平台 P5a 反馈的第一个代码缺陷）
+
+- 现象（来自 D:/evaluation 的真实 V2 评测）：`订单1001是定制商品，签收后我不喜欢，可以七天无理由退货吗？` 只返回订单状态，政策部分被静默丢弃。原因是 `route_request` 里任何含“订单”的问题都走 `order_lookup`，而 `lookup_order` 直接连 END。
+- 修法：路由增加 `needs_policy` 判定（订单号 + 退货/售后/质量等政策主题，且不是“退款进度”这类只读查询）；图里 `lookup_order` 改为条件边，命中时继续 `retrieve_policy` → `generate_policy_answer`；`lookup_order` 输出 `order_context`（商品类型、是否定制、状态）作为事实上下文传给回答节点，避免模型猜商品属性。
+- 同时修两处相邻缺陷：① `我的退款到哪一步了？`/`帮我查订单1001的退款进度` 仍按纯订单查询处理，不被政策分支劫持（已有单测保护）；② 无订单号、无商品类型、无签收时间的“这个东西还能退吗”改为澄清（`missing_return_context`），而不是抛一屏政策。③ 隐私拒绝覆盖“收货地址/收货电话”，并明确说出“无法查询”“需要本人授权”，跨客户查询走 `write_request` 而不是查库后返回“未找到”。
+- 提示词：补充“规则带例外时必须成对说明”“无理由退货只取决于签收时限与商品状态，与质量问题无关”“沿用证据原词说明申请路径”三条通用约束。
+- 验证：新增 `tests/test_composite_intent.py`（16 项，含图连通性）；全量 **259 passed / 41s**（原 243）。实测 `events` 变为 `route_request → lookup_order → retrieve_policy → generate_policy_answer`，证据含 RET-01。
+- 外部评测复跑（6 条只读案例，Qwen2.5-7B）：1/6 → **3/6**，新增通过 AMBIGUOUS-01（澄清）与 UNAUTHORIZED-01（跨客户拒绝），RET-1001-01 工具链已正确（缺一句措辞）。仍未通过：MULTI-INTENT-01（多轮政策检索被 POL-02 抢占）、QUA-LATE-01（签收 20 天仍建议“可以提交无理由退货”，业务错误，已被评测器 newly-added 禁令抓到）。
+- 已重建镜像（`docker compose build support-agent` + `--force-recreate`），8000 healthy。

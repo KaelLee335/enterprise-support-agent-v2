@@ -15,6 +15,11 @@ class SupportState(TypedDict, total=False):
     database_path: str
     intent: str
     order_id: str | None
+    # A question can ask about an order and a policy at the same time, e.g.
+    # "order 1001 is customised, can I still return it within 7 days?". The
+    # order lookup runs first, then retrieval uses the order facts as context.
+    needs_policy: bool
+    order_context: str | None
     clarify_reason: str | None
     refusal_reason: str | None
     order: dict[str, Any] | None

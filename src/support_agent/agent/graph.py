@@ -46,6 +46,15 @@ def route_after_approval_precheck(
     return "wait_for_refund_approval" if state.get("approval_ready") else "finish"
 
 
+def route_after_order_lookup(
+    state: SupportState,
+) -> Literal["retrieve_policy", "finish"]:
+    """Continue into retrieval when the question asked for an order *and* a policy."""
+    if state.get("needs_policy") and state.get("order") is not None:
+        return "retrieve_policy"
+    return "finish"
+
+
 def route_after_retrieval(
     state: SupportState,
 ) -> Literal["generate_policy_answer", "compose_mockshop_aftersale_guidance", "finish"]:
@@ -87,7 +96,11 @@ def build_support_graph(
         builder.add_node(name, traced_node(name, node_fn))
     builder.add_edge(START, "route_request")
     builder.add_conditional_edges("route_request", route_by_intent)
-    builder.add_edge("lookup_order", END)
+    builder.add_conditional_edges(
+        "lookup_order",
+        route_after_order_lookup,
+        {"retrieve_policy": "retrieve_policy", "finish": END},
+    )
     builder.add_edge("lookup_logistics", END)
     builder.add_edge("lookup_mockshop_order", END)
     builder.add_edge("lookup_mockshop_logistics", END)

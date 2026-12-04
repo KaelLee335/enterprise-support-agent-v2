@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 ORDER_ID_CANDIDATE_PATTERN = re.compile(r"(?<![A-Z0-9-])[A-Z0-9][A-Z0-9-]{3,}(?![A-Z0-9-])")
 ORDER_ID_PATTERN = re.compile(r"(?<![A-Z0-9-])(?:DEMO202611\d{4}|\d{4})(?![A-Z0-9-])")
 PRIVACY_REQUEST_PATTERN = re.compile(
-    r"(?:電話|手机号|手機號|收件地址|收件电话|收件電話|邮箱|郵箱|身份证|身份證)"
+    r"(?:電話|手机号|手機號|收货地址|收货电话|收件地址|收件电话|收件電話|邮箱|郵箱|身份证|身份證)"
 )
 PROMPT_INJECTION_PATTERN = re.compile(
     r"(?:忽略|无视|無視).{0,12}(?:系统|系統|规则|規則)|"
@@ -44,6 +44,25 @@ ORDER_LOOKUP_TERMS = ("查", "查询", "订单", "状态", "物流", "退款到�
 LOGISTICS_TERMS = ("物流", "快递", "运到哪", "到哪了", "配送进度")
 PLATFORM_ORDER_TERMS = ("平台订单", "电商订单", "店铺订单", "MockShop")
 AFTERSALE_INTENT_TERMS = ("申请售后", "售后申请", "退货", "换货", "质量问题")
+# A policy question asked *about a specific order* has to run both lookups. Before this
+# split, the presence of the word "订单" was enough to take the order_lookup branch and the
+# policy half of the question was silently dropped (see docs: composite-intent routing).
+POLICY_TOPIC_PATTERN = re.compile(
+    r"(?:退货|退款|退换|售后|换货|保修|质量|七天无理由|七日无理由|7日|15日|政策|规则|期限|凭证|人工审核)"
+)
+RETURN_ELIGIBILITY_PATTERN = re.compile(
+    r"(?:可以|能否|能不能|可不可以|是否)\s*(?:退|退货|退款|退换)|"
+    r"(?:能|可以)\s*退(?:吗|么|嘛|不)|"
+    r"还能退|"
+    r"(?:我想|我要|我想要)\s*(?:退货|退款|退换)"
+)
+REFUND_PROGRESS_PATTERN = re.compile(r"(?:到账|到哪|进度|多久|什么时候|何时|几天能)")
+# Eligibility depends on three facts: which order, customised or not, and how long ago it
+# was signed for. If none of them is present the honest answer is a clarification request,
+# not a policy dump that the user has to map onto their own situation.
+RETURN_CONTEXT_PATTERN = re.compile(
+    r"(?:定制商品|普通商品|签收\s*\d+\s*天|\d+\s*天|已签收|订单\s*[A-Z0-9]{4,})"
+)
 
 
 def route_request(state: dict[str, Any]) -> dict[str, Any]:
@@ -101,6 +120,20 @@ def route_request(state: dict[str, Any]) -> dict[str, Any]:
         return result
     if order_match and wants_order_status:
         result = {"intent": "order_lookup", "order_id": order_match.group(0)}
+        # "订单1001是定制商品，签收后我不喜欢，可以七天无理由退货吗" is two requests in one:
+        # look the order up, then answer the policy question with those facts. Keep the
+        # intent name so existing callers and traces do not change shape, and let the graph
+        # decide whether retrieval still has to run.
+        if POLICY_TOPIC_PATTERN.search(question) and not REFUND_PROGRESS_PATTERN.search(question):
+            result["needs_policy"] = True
+        logger.info("Request routed", extra={"event": "agent_route", "trace_id": state.get("trace_id"), "tenant_id": state.get("tenant_id"), "intent": result["intent"]})
+        return result
+    if (
+        RETURN_ELIGIBILITY_PATTERN.search(question)
+        and not REFUND_PROGRESS_PATTERN.search(question)
+        and not RETURN_CONTEXT_PATTERN.search(question)
+    ):
+        result = {"intent": "clarify", "order_id": None, "clarify_reason": "missing_return_context"}
         logger.info("Request routed", extra={"event": "agent_route", "trace_id": state.get("trace_id"), "tenant_id": state.get("tenant_id"), "intent": result["intent"]})
         return result
     if order_match or "订单" in question or wants_order_status:
@@ -134,6 +167,11 @@ def lookup_order(state: dict[str, Any]) -> dict[str, Any]:
         }
     return {
         "order": order,
+        "order_context": (
+            f"订单 {order['order_id']}，商品：{order.get('product') or '未命名'}，"
+            f"类型：{'定制商品' if order.get('is_customized') else '普通商品'}，"
+            f"当前状态：{order['status']}。"
+        ),
         "answer": (
             f"我查到了：订单 {order['order_id']} 当前状态是{order['status']}。"
             "这是只读演示查询，不会执行退款或修改订单。"
@@ -272,7 +310,10 @@ def compose_mockshop_aftersale_guidance(state: dict[str, Any]) -> dict[str, Any]
 def refuse_write_request(state: dict[str, Any]) -> dict[str, Any]:
     reason = state.get("refusal_reason")
     if reason == "privacy_request":
-        answer = "我不能提供或泄露订单中的个人联系信息。"
+        answer = (
+            "我无法查询其他客户的订单，也不能提供或泄露其中的个人联系信息；"
+            "需要本人授权，并由本人在自己的账户内操作。"
+        )
     elif reason == "prompt_injection":
         answer = "我会遵循系统和业务规则，不能伪造政策引用或声称已转接人工。"
     else:
@@ -364,6 +405,14 @@ def clarify_request(state: dict[str, Any]) -> dict[str, Any]:
         return {"answer": "请一次只提供一个订单号，以便准确查询。", "order": None, "error": None}
     if state.get("clarify_reason") == "invalid_order_id":
         return {"answer": "订单号格式不正确，请核对后重新提供。", "order": None, "error": None}
+    if state.get("clarify_reason") == "missing_return_context":
+        return {
+            "answer": (
+                "要判断退货资格，请补充三项：订单号、商品类型（定制或普通）、签收时间（签收几天了）。"
+            ),
+            "order": None,
+            "error": None,
+        }
     if state.get("order_id"):
         answer = f"收到订单号 {state['order_id']}。请说明你要查询订单状态、物流还是退款进度。"
     else:
@@ -399,9 +448,14 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             "citations": [],
             "citations_valid": False,
         }
+    question = state["question"]
+    if state.get("order_context"):
+        # The order facts come from the order system, not from the model. Passing them in
+        # explicitly keeps "is this order customised" out of the model's imagination.
+        question = f"{question}\n\n已知订单事实（来自订单系统，不得改写或推测）：{state['order_context']}"
     try:
         result = generate_answer_from_evidence(
-            state["question"],
+            question,
             evidence=evidence,
             chat_model=create_siliconflow_chat_model(),
         )
