@@ -860,3 +860,12 @@
 - 提交前先在 `.gitignore` 补 `data/*.db.bak-*`、`data/*.dump`，因此三个 `support_agent.db.bak-*` 与 `esa25_pre_phase2_ticket_20261130_v2.dump` 均未入库（`git ls-files` 复核无非源码 db/dump）。
 - 提交后 `git status --porcelain` 为空；`243 passed` 在提交前后一致（仅换行符元数据变化，无代码改动）。
 - 未执行 push：远端推送属对外动作，等用户明确授权后再做。Phase 1 已在 `task_plan.md` 标记验收通过；Phase 2 未启动，需先确认范围（SQLite 导入仍需只读盘点 + dry-run + 批准）。
+
+## 2026-12-04 — 修复远端 CI 失败（重复审批决策断言过期）
+
+- 现象：GitHub Actions `Tests` 的 `postgres-persistence` 作业在步骤「Verify PostgreSQL-backed business API routes」失败（run 47277160029，`pytest` 作业全绿）。
+- 复现：本机用 `esa25-pgvector`（5433）新建 `esa25_ci`，按 CI 顺序执行 `alembic upgrade head` → `alembic check`（无漂移）→ `seed_v25_demo.py` 两次 → 三个 verify 脚本，在第 3 个脚本第 173 行复现 `assert duplicate_decision.status_code == 409`。
+- 根因：**脚本口径过期，不是接口 bug**。`POST /approvals/{thread_id}/decision` 对「重复同一决策」是幂等的（`tests/test_api.py::test_refund_approval_replays_same_decision_idempotently` 明确断言 200 + `resume_status=completed`，设计意图是 HTTP 响应丢失后可安全重试），而脚本仍按早期「重复即冲突」的语义断言 409。
+- 修法：脚本改为断言重复同一决策返回 200 且 `answer` 与首次一致，并新增「相反决策必须 409」的断言，避免把幂等性放宽成「任何重复都放过」。
+- 验证：`esa25_ci` 上该脚本输出 `FastAPI PostgreSQL routes: dashboard/orders/runs/approval-resume/aftersale/webhook all passed`；本机 `pytest -q` → **243 passed / 40.74s**。
+- 未验证：CI 第 14 步 `verify_v25_pg_migration_recovery.py` 需要 `pg_dump`/`pg_restore`，本机无 pg 客户端，只能由远端 CI（会 `apt-get install postgresql-client`）首次跑出结论。

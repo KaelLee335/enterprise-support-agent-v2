@@ -170,7 +170,20 @@ def verify() -> None:
                 json={"approved": True},
                 headers=approver_headers,
             )
-            assert duplicate_decision.status_code == 409
+            # Replaying the same decision is idempotent by design (a lost HTTP response
+            # must be retryable), so the duplicate returns the recorded outcome rather
+            # than a conflict. The conflicting case is what must be rejected.
+            assert duplicate_decision.status_code == 200, duplicate_decision.text
+            duplicate_payload = duplicate_decision.json()
+            assert duplicate_payload["resume_status"] == "completed"
+            assert duplicate_payload["approval_status"] == "approved_demo"
+            assert duplicate_payload["answer"] == resumed.json()["answer"]
+            conflicting_decision = client.post(
+                f"/approvals/{approval_thread_id}/decision",
+                json={"approved": False},
+                headers=approver_headers,
+            )
+            assert conflicting_decision.status_code == 409
 
             visible = client.get("/ecommerce/orders/2003", headers=customer_headers)
             hidden = client.get("/ecommerce/orders/2003", headers=stranger_headers)
