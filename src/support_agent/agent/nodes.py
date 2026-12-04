@@ -16,10 +16,9 @@ from support_agent.rag.answer import create_siliconflow_chat_model, generate_ans
 from support_agent.rag.retrieval import (
     RetrievedPolicy,
     create_siliconflow_embeddings,
+    open_configured_policy_store,
     retrieve_policies,
 )
-from support_agent.rag.index import open_policy_store
-
 logger = logging.getLogger(__name__)
 ORDER_ID_CANDIDATE_PATTERN = re.compile(r"(?<![A-Z0-9-])[A-Z0-9][A-Z0-9-]{3,}(?![A-Z0-9-])")
 ORDER_ID_PATTERN = re.compile(r"(?<![A-Z0-9-])(?:DEMO202611\d{4}|\d{4})(?![A-Z0-9-])")
@@ -136,8 +135,8 @@ def lookup_order(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "order": order,
         "answer": (
-            f"订单 {order['order_id']} 是只读演示查询，当前状态：{order['status']}。"
-            "查询不会执行退款或修改操作。"
+            f"我查到了：订单 {order['order_id']} 当前状态是{order['status']}。"
+            "这是只读演示查询，不会执行退款或修改订单。"
         ),
         "error": None,
     }
@@ -167,8 +166,8 @@ def lookup_logistics(state: dict[str, Any]) -> dict[str, Any]:
         "order": order,
         "shipment": shipment.model_dump(),
         "answer": (
-            f"订单 {shipment.order_id} 的演示物流状态：{shipment.status}。"
-            f"演示运单号：{shipment.tracking_number}。该信息为本地虚构数据。"
+            f"我查到订单 {shipment.order_id} 的演示物流状态是{shipment.status}，"
+            f"运单号为 {shipment.tracking_number}。这是本地虚构数据，不是实时物流。"
         ),
         "error": None,
     }
@@ -202,7 +201,7 @@ def lookup_mockshop_order(state: dict[str, Any]) -> dict[str, Any]:
         order = tools.get_order.invoke({"order_id": str(state["order_id"])})
         return {
             "platform_order": order,
-            "answer": f"MockShop 演示订单 {order['order_id']} 状态：{order['status']}；商品：{order['product_name']}。这是虚构平台数据。",
+            "answer": f"我查到了 MockShop 演示订单 {order['order_id']}：当前状态是{order['status']}，商品为{order['product_name']}。这是虚构平台数据。",
             "error": None,
         }
     except IntegrationNotFound:
@@ -376,13 +375,10 @@ def retrieve_policy(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     try:
         embeddings = create_siliconflow_embeddings(settings)
-        store = open_policy_store(
-            settings.vector_store_path,
-            embeddings,
-            embedding_model=settings.siliconflow_embedding_model,
-        )
+        store = open_configured_policy_store(settings=settings, embeddings=embeddings)
         evidence = retrieve_policies(
-            state["question"], store=store, top_k=settings.rag_top_k
+            state["question"], store=store, top_k=settings.rag_top_k,
+            tenant_id=state.get("tenant_id"),
         )
     except Exception as exc:
         logger.exception("Policy retrieval failed")
@@ -426,6 +422,23 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             "conflict_count": len(result.conflicts_detected),
         },
     )
+    if "RAG_EXPECTED_SOURCE_MISSING" in result.enforced_constraint_ids:
+        logger.info(
+            "RAG abstained because the required policy source was not retrieved",
+            extra={
+                "event": "rag_relevance_abstention",
+                "trace_id": state.get("trace_id"),
+                "tenant_id": state.get("tenant_id"),
+                "expected_source_ids": ["POL-06"],
+                "retrieved_source_ids": [item.source_id for item in evidence],
+            },
+        )
+        return {
+            "answer": result.answer,
+            "citations": [],
+            "citations_valid": False,
+            "evidence": [],
+        }
     if not result.citation_check_passed:
         return {
             "answer": "生成的回答未能通过来源编号检查，请结合下方检索证据人工核验。",

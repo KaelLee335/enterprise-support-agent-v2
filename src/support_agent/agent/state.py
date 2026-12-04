@@ -3,12 +3,15 @@ from typing import Any, TypedDict
 
 class SupportState(TypedDict, total=False):
     question: str
+    conversation: list[dict[str, Any]]
     trace_id: str
+    thread_id: str
     tenant_id: str
     user_id: str
     user_role: str
     customer_id: str | None
     run_id: str
+    ticket_id: str | None
     database_path: str
     intent: str
     order_id: str | None

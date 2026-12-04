@@ -1,6 +1,7 @@
 import pytest
 
 from support_agent.agent.nodes import generate_policy_answer, route_request
+from support_agent.main import _question_with_clarification_context
 
 
 def test_router_sends_status_query_to_order_tool():
@@ -89,6 +90,28 @@ def test_router_clarifies_multiple_order_ids():
     })
     assert result["intent"] == "clarify"
     assert result["clarify_reason"] == "multiple_order_ids"
+
+
+@pytest.mark.parametrize(("question", "expected_intent"), [
+    ("我那单 1001 现在啥状态呀", "order_lookup"),
+    ("订单1001的快递到哪儿了", "logistics_lookup"),
+    ("定制商品刚到就坏了怎么办", "policy_qa"),
+])
+def test_router_handles_casual_customer_phrasing(question, expected_intent):
+    assert route_request({"question": question})["intent"] == expected_intent
+
+
+def test_followup_adds_context_only_when_previous_answer_asked_for_details():
+    previous = {
+        "question": "定制商品还能退吗？",
+        "intent": "policy_qa",
+        "conversation": [{
+            "role": "assistant",
+            "data": {"answer": "麻烦补充一下：大约哪天签收？商品是什么问题？"},
+        }],
+    }
+    assert _question_with_clarification_context(previous, "昨天签收，商品故障") == "定制商品还能退吗？ 昨天签收，商品故障"
+    assert _question_with_clarification_context(previous, "另外查一下订单1001") == "另外查一下订单1001"
 
 
 def test_router_clarifies_malformed_order_id():

@@ -24,6 +24,7 @@ def load_policy_documents(policy_dir: Path) -> list[Document]:
                 "source_file": path.name,
                 "title": first_heading.group(1) if first_heading else source_id,
                 "source_version": "V2" if source_id in {"RET-01", "QUA-01"} else "V1",
+                "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
             },
         ))
     return documents
