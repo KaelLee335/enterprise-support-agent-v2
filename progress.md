@@ -939,3 +939,10 @@
 - 方法：三份备份（`bak-20261122` v0/7 表、`bak-20261123-*` v0/13 表、`bak-20261130-*` v1/13 表）全部用 SQLite 只读 URI（`mode=ro&immutable=1`）打开，逐表计数与在线库对照。没有写事务、没有 VACUUM、没有迁移、没有删除备份。
 - 结论：V1 的 7 张表全部已在当前 v3 库里，行数不变（`orders` 21、`aftersale_requests` 1、`tenants` 3、`platform_order_states` 1、`customers` 4、`tenant_users` 9）。增长的只有 `agent_runs`（184→508）与审批/webhook 行，那是演示与测试的产物。`support_tickets`/`ticket_messages` 为 0 行，说明没有票据源数据可回。
 - 因此「V1 导入」这个待办不复存在；Phase 2 若还要做，需要的是**目标定义**（票据数据从哪来、真实租户是否接入、V1 前端是否下线），而不是数据搬迁。记录在 `docs/phase2_v1_inventory.md`。
+
+## 2026-12-04 19:15 — 巡检：两个新响应字段补文档，验收交接单的过期限制逐条结清
+
+- 运行态：support-agent / mock-shop / mock-logistics 三容器 healthy，`/health` → `{"status":"ok"}`，全量 **299 passed / 40.04s**，与上一轮一致。
+- 修的第一处是**文档落后于契约**：`aftersale_assessment`（P5c）与 `safety`（P5d）是外部评测依赖的两个判定结构，但 README 与 `docs/api_reference_v2_1.md` 里一个字都没有——调用方只能从 `/docs` 的 OpenAPI 猜，尤其猜不到 `null` 与 `false` 的区别（`null` = 这一轮没裁决，`false` = 越权拒绝）。API 参考新增「`/chat` 响应里的可核对判定」小节：两个结构的完整字段、`authorized` 三态含义、两处确定性披露（签收天数冲突、15 天窗口已关）的触发条件；README 的接口段加一句指路。
+- 修的第二处是 `docs/phase1_acceptance.md` 仍停留在验收当时的 7 项限制：写着「243 passed」「工作区未提交」「CI 未远端运行」「V1 导入未执行」，而这三项（①②⑤）当天已关闭。原文保留不改（那是验收时刻的事实），新增第 6 节「验收后变更」逐条给出关闭证据与现状，并写明 ③④⑥⑦ 里哪些是有意设计、哪些仍成立。同时把 Phase 2 的结论前置：缺的是目标定义（票据数据来源、真实租户接入、V1 前端下线），不是数据搬迁。
+- 没做的事：本轮**无法 push**。代理 `127.0.0.1:7897` 存活且端口在听，但所有上游请求都失败（明文 HTTP 经代理返回 502 @5.0s，HTTPS 一律 `SSL connect error` @5.0s），直连 `pypi.org` / `github.com` 同样 `SSL connect error` @5.03s。按既定规则未改任何代理配置，只提示需要手动切换节点。提交留在本地，网络恢复后补推。

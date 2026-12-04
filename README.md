@@ -161,6 +161,8 @@ RAG 评估报告、答复样例和 Bad Case 记录见 [`评估记录`](docs/eval
 
 系统结构见 [`架构图`](ARCHITECTURE.md)，接口约定见 [`API 参考`](docs/api_reference_v2_1.md)，完整运行步骤见 [`演示指南`](docs/demo_runbook.md)。代码学习材料和故障记录分别见 [`学习目录`](docs/learning/README.md) 与 [`故障案例`](docs/troubleshooting/fault_cases.md)。
 
+`POST /chat` 除了 `answer` 还会返回两个可核对的判定结构：`aftersale_assessment`（签收天数来源、7 天与 15 天窗口、是否需凭证与人工审核）和 `safety`（是否需要澄清及缺失事实、是否越权、是否真的披露了个人信息）。两者均由纯函数计算，字段语义与 `null ≠ false` 的约定见 [`API 参考`](docs/api_reference_v2_1.md#chat-响应里的可核对判定)。
+
 ## Docker Compose
 
 适用于安装了 Docker Engine 或 Docker Desktop，并带有 Docker Compose 插件的 Linux、macOS 和 Windows 环境。首次运行前，在仓库根目录准备后端 `.env` 和宿主机数据目录。

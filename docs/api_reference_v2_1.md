@@ -72,6 +72,25 @@ Ticket 数据由当前身份授权范围决定，客户端不能指定 `tenant_i
 
 Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进入 `waiting_approval`，恢复完成后进入 `in_progress`。审批人只能查看分配给自己的关联 Ticket，不能向对话写消息或更新审批结果以外的工单状态。页面刷新时从 API 加载 Ticket 消息。SQLite 本机库已迁移至 schema v3 并完成本机 API 验收；PostgreSQL `esa25` 尚待迁移至 `e4c281a8d2f0`，容器验收未执行。
 
+### `/chat` 响应里的可核对判定
+
+答复正文由模型生成，不能作为判定依据；下面两个结构由纯函数计算，调用方可以直接核对结论，不必从散文里推断。
+
+`aftersale_assessment`（售后窗口算术）：`order_id`、`order_status`、`product_customized`、`days_since_received` 与 `days_source`（`order.received_date` / `question.stated_days` / `unknown`）、`stated_days`、`days_conflict`、`return_window_open`、`return_without_reason`、`return_window_days`、`quality_claim_within_window`、`quality_claim_allowed`、`quality_window_days`、`evidence_required`、`human_review_required`、`is_aftersale_question`。
+
+`safety`（准入与澄清）：
+
+| 字段 | 含义 |
+|---|---|
+| `clarification_required` / `clarification_missing` | 是否必须先补齐事实才能回答，以及缺哪些（订单号、商品类型、签收时间） |
+| `authorized` | `true` 表示本轮确实返回了租户范围内的订单；`false` 表示越权拒绝 |
+| `personal_data_disclosed` | 是否真的输出了可识别个人信息（空值、`***`、"已隐藏"不算披露） |
+| `clarify_reason` / `refusal_reason` | 追问或拒绝的具体原因 |
+
+**`null` 不等于 `false`**：两个结构里的布尔字段为 `null` 时表示「这一轮无法判定」，例如纯政策问题既没有授权也没有拒绝、订单没有签收日期、本轮没人问质量问题。把 `null` 当 `false` 会把「没测到」误记成「答错」，外部评测项目（`D:\evaluation`）就靠这条区分来统计可观测覆盖率。
+
+两处确定性披露：客户自述签收天数与订单记录相差超过 1 天时，答复开头必须同时点出两个天数与订单号；15 天质量窗口已关闭而模型散文未提时，追加一句说明已超过窗口。这两句由 `eligibility.describe_days_conflict` / `describe_window_gap` 生成并前置，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这两点。
+
 ## Webhook
 
 `POST /webhooks/mock-shop`
