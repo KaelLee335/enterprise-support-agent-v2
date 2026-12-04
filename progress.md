@@ -947,3 +947,17 @@
 - 修的第二处是 `docs/phase1_acceptance.md` 仍停留在验收当时的 7 项限制：写着「243 passed」「工作区未提交」「CI 未远端运行」「V1 导入未执行」，而这三项（①②⑤）当天已关闭。原文保留不改（那是验收时刻的事实），新增第 6 节「验收后变更」逐条给出关闭证据与现状，并写明 ③④⑥⑦ 里哪些是有意设计、哪些仍成立。同时把 Phase 2 的结论前置：缺的是目标定义（票据数据来源、真实租户接入、V1 前端下线），不是数据搬迁。
 - 没做的事：本轮**无法 push**。代理 `127.0.0.1:7897` 存活且端口在听，但所有上游请求都失败（明文 HTTP 经代理返回 502 @5.0s，HTTPS 一律 `SSL connect error` @5.0s），直连 `pypi.org` / `github.com` 同样 `SSL connect error` @5.03s。按既定规则未改任何代理配置，只提示需要手动切换节点。提交留在本地，网络恢复后补推。
 - **19:25 追加（上一条的更正）**：网络是瞬断而非中断。19:20 复测代理恢复（`api.github.com` 200 / 1.34s，直连 pypi 200 但 10.0s），`0d21249` 已推送（`99ef492..0d21249`），GitHub Actions run #64 两个作业（`pytest`、`postgres-persistence`）均 **success**。上文"本轮无法 push、提交留在本地"只对 19:00–19:15 成立，已被这条覆盖。诊断仍成立：故障期间代理存活且在听，但上游一律 502 @5.0s、直连 TLS 一律 5.03s 失败——**这类瞬断不需要改配置，等节点自己恢复即可**，这也是一条不该在故障窗口里去"修"代理的理由。
+
+## 2026-12-04 20:15 — Phase 2 定范围并落地 P2.1（票据语料 + 幂等导入）
+
+- 用户把两个待决事项都交回来（「两个都按你建议的改，先改 A 的 Phase 2 目标」）。Phase 2 的范围写成 `docs/phase2_scope.md`，三个悬置问题各有定论：
+  - **票据数据来源**：合成语料 + 幂等导入，不接淘宝/京东/Shopify/Zendesk。理由不是"省事"，是外部平台接入需要真实凭据、店铺↔租户映射与合规评审，全是对外动作，而演示语料必须一眼看出是虚构。
+  - **真实租户接入**：不做，转为 Phase 3 入口条件，且写死两条前置（身份源选谁、谁有权创建租户）。没有这两条，接出来的多租户是假的。
+  - **V1 前端**：冻结为只读参考，V2 工作台是唯一开发目标——两套 UI 口径会带来两套验收标准。
+- P2.1 已实现并导入演示库：
+  - `src/support_agent/ticket_import.py`：校验（租户/客户归属与 `is_active`/订单同租户/状态与优先级枚举/消息角色与时间戳/语料内 id 去重）→ 幂等键 `(tenant_id, ticket_id)` → 一致计 `skipped_present`，不一致计 `conflicts` 且**不覆盖**；整批在一个 `BEGIN IMMEDIATE` 事务里做检查与写入，避免"检查通过后被并发插入"；消息 id 用 `uuid5` 确定性生成，重复导入字节一致。
+  - `scripts/import_tickets.py`：默认 dry-run（只报告 `would_insert`），`--apply` 才写；有 `rejected`/`conflicts` 时退出码 1。
+  - `data/tickets/demo_tickets.jsonl`：8 条虚构票据（demo-a 6 条、demo-b 2 条），状态覆盖 open/in_progress/waiting_customer/waiting_approval/resolved/closed，其中 0001 关联订单 1001 并包含 customer→agent→customer→service 四轮消息。
+- 验证：`tests/test_ticket_import.py` 12 项（dry-run 不写、二次导入幂等、改内容成冲突且原行不变、跨租户客户拒绝、未知订单拒绝、非法状态/优先级、语料内重复 id、坏行不阻断好行、语料对全新演示库自检、坏 JSON 报行号）；全量 **311 passed / 74.5s**（原 299）。
+- 真机验证：先对库副本 dry-run（8 条待插入）→ apply 两次（8 插入，然后 8 skipped）→ 备份 `data/support_agent.db.pre-tickets-20261204` → 对演示库 apply → 容器 API 逐个身份核对：客户 A 3 条、客户 B 3 条、客服 6 条（授权客户范围内）、demo-b 客户 2 条，跨租户读取返回 None。
+- 踩到的坑（已写进 `docs/phase2_scope.md`）：宿主 `.env` 指向 PG，而容器固定 SQLite，同一个"票据"在两条链路上是两批数据；宿主进程里直接调 `db.list_support_tickets` 会走 PG，核对 SQLite 必须显式 `V25_ORDER_STORAGE_BACKEND=sqlite DATABASE_URL=`。第一次核对时看到 11 条无关票据，就是这个原因。

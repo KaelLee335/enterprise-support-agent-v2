@@ -647,3 +647,12 @@ V2 中 LangChain 负责拼接政策回答链：`PromptTemplate → Chat Model �
 - [x] 本机验收等价 CI：pytest **163 passed / 32.31s**、PG API route verifier、迁移与恢复 verifier、锁文件、compileall、diff、Compose config、workflow YAML、Vue build 全通过。
 - [ ] GitHub Actions 远端运行结果；工作区已提交（10 个本地提交，未推送）。
 - [x] Phase 1 交用户验收：2026-12-04 用户同意，交接单见 `docs/phase1_acceptance.md`；Phase 2 尚未启动，需先确认范围。SQLite 导入仍需单独只读盘点、dry-run 和批准。
+
+# Phase 2：票据运营闭环（2026-12-04 定范围）
+
+范围与取舍见 `docs/phase2_scope.md`。三个原悬置问题的定论：票据数据走**合成语料 + 幂等导入**（不接外部平台）；**不做**真实租户接入，转为 Phase 3 入口条件（身份源、谁能创建租户）；V1 前端**冻结为只读参考**，V2 工作台是唯一开发目标。
+
+- [x] 写 `docs/phase2_scope.md`：三个决策 + P2.1–P2.3 交付项 + 指标口径 + 明确不做的清单。
+- [ ] P2.1 票据语料与幂等导入：`data/tickets/demo_tickets.jsonl`、`src/support_agent/ticket_import.py`、`scripts/import_tickets.py`（默认 dry-run，`--apply` 写库，幂等键 `(tenant_id, ticket_id)`，冲突不覆盖）。
+- [ ] P2.2 票据运营指标：按状态分布、未结时长、首响时长，只读、按身份可见范围计算。
+- [ ] P2.3（可选）票据与 Agent Run 关联的展示与核对口径。
