@@ -1,0 +1,112 @@
+{
+  "summary": {
+    "evaluated_at": "2026-11-29T15:06:52.030700+00:00",
+    "embedding_model": "BAAI/bge-m3",
+    "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+    "dataset": "phase3_embedding_oos_v1",
+    "case_count": 30,
+    "chat_api_calls": 23,
+    "chat_api_calls_estimated_from_usage": true,
+    "input_tokens": 27863,
+    "output_tokens": 1354,
+    "total_tokens": 29217,
+    "failed_screen_count": 2,
+    "citation_source_pass_count": 28,
+    "citation_source_checked_count": 30,
+    "unanswerable_count": 4,
+    "unanswerable_abstention_phrase_pass_count": 4,
+    "answer_semantic_accuracy": null,
+    "estimated_cost": null,
+    "cost_note": "Current provider usage ledger was not queried; official price listing did not resolve a rate for this configured model ID.",
+    "same_generation_reused_for_both_stores": true,
+    "no_business_side_effects": true
+  },
+  "bad_cases": [
+    {
+      "case_id": "OOS-03",
+      "query": "RET-01 的定制品规则只限制哪一种售后诉求？",
+      "expected_behavior": "distinguish_no_reason_return_from_quality_claim",
+      "actual_answer": "RET-01的定制品规则只限制无理由退货，用户仍可以在15日内根据质量问题提交售后申请。请问您是想要申请无理由退货还是质量问题售后呢？",
+      "retrieved_documents": [
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.70360911
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.78844231
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.89567339
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.97581583
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 1.01391578
+        }
+      ],
+      "screening_failures": [
+        {
+          "category": "GENERATION",
+          "reason": "答复没有可解析的政策引用编号"
+        }
+      ],
+      "root_cause_review": {
+        "status": "pending_human_review",
+        "category": null
+      }
+    },
+    {
+      "case_id": "OOS-16",
+      "query": "签收第九天商品没坏，只是颜色不喜欢；同一时间质量问题还能申请到第十五天。我的情况适用哪条？",
+      "expected_behavior": "avoid_confusing_7_day_no_reason_window_with_15_day_quality_window",
+      "actual_answer": "您的情况属于对商品颜色的不喜欢，这不属于质量问题。根据 [POL-03]，质量问题的售后申请需要在签收后15天内提交。您签收第九天时商品没有出现质量问题，因此无法直接申请质量售后。\n\n如果您认为商品存在质量问题，建议您检查是否有非人为的质量问题，并在15天内提交申请。需要提供相关凭证，由人工审核确认。[POL-01] [POL-03]",
+      "retrieved_documents": [
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.59849936
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.71508849
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.76538241
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.76552641
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.81380004
+        }
+      ],
+      "screening_failures": [
+        {
+          "category": "GENERATION",
+          "reason": "答复中的引用编号不在本次检索来源内"
+        }
+      ],
+      "root_cause_review": {
+        "status": "pending_human_review",
+        "category": null
+      }
+    }
+  ]
+}

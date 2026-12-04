@@ -1,0 +1,80 @@
+{
+  "evaluated_at": "2026-12-01T03:12:28.381961+00:00",
+  "case_id": "GND-09",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "POL-09"
+  ],
+  "retrieved_document_ids": [
+    "POL-09",
+    "POL-07",
+    "POL-02",
+    "POL-10"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-09",
+      "title": "POL-09 发票服务",
+      "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+      "distance": 0.7706154584884644
+    },
+    {
+      "source_id": "POL-07",
+      "title": "POL-07 发货与物流",
+      "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+      "distance": 1.0995988845825195
+    },
+    {
+      "source_id": "POL-02",
+      "title": "POL-02 无理由退货",
+      "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+      "distance": 1.123781681060791
+    },
+    {
+      "source_id": "POL-10",
+      "title": "POL-10 人工协助与未知问题",
+      "content": "# POL-10 人工协助与未知问题\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-10｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n规则：\n无法从知识库确认答案、政策冲突、订单不存在、物流异常或请求超出只读权限时，说明原因并建议联系人工。可在演示商城页面选择“帮助→人工客服”（仅为虚构业务渠道，当前项目未建设此入口）。\n演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。非服务时间可建议在服务时间联系；没有真实工单系统，不得声称已转接、已留言或已提交。\n不提供虚构电话号码、邮箱或真实客服链接；不索取密码、验证码、银行卡、身份证或真实客户信息。\n\n## 示例\n\n询问未收录的海外保修规则，应说明无法确认并给出人工渠道，不能套用境内政策。",
+      "distance": 1.1247029304504395
+    }
+  ],
+  "answer": "当前资料未规定开票时效，无法承诺具体完成时间；实际开具需人工核验订单。发票抬头与税号仅在人工受理渠道提交，本聊天不收集。[POL-09]",
+  "citation_ids": [
+    "POL-09"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "POL09_INVOICE_PRIVACY_AND_SCOPE"
+  ],
+  "enforced_constraint_ids": [
+    "POL09_INVOICE_PRIVACY_AND_SCOPE"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 27,
+    "total_tokens": 27,
+    "total_latency_ms": 395.557,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 0,
+  "chat_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}

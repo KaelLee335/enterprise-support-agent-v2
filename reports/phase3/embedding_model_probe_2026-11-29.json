@@ -1,0 +1,53 @@
+{
+  "phase": "3.3",
+  "date": "2026-11-29",
+  "status": "completed",
+  "purpose": "minimal synthetic embedding API probe",
+  "provider": "SiliconFlow",
+  "base_url": "https://api.siliconflow.cn/v1",
+  "api_key_recorded": false,
+  "catalog_request_count": 1,
+  "embedding_request_count": 2,
+  "input_text": "这是用于验证文本嵌入接口的合成测试句子，不包含业务或个人数据。",
+  "results": [
+    {
+      "model_id": "Qwen/Qwen3-Embedding-0.6B",
+      "catalog_match": true,
+      "http_status": 200,
+      "dimension": 1024,
+      "expected_dimension": 1024,
+      "request_count": 1,
+      "failed_request_count": 0,
+      "retry_count": 0,
+      "prompt_tokens": 20,
+      "total_tokens": 20,
+      "latency_ms": 349.961,
+      "estimated_cost": null,
+      "actual_account_charge": "unknown"
+    },
+    {
+      "model_id": "Pro/BAAI/bge-m3",
+      "catalog_match": true,
+      "http_status": 200,
+      "dimension": 1024,
+      "expected_dimension": 1024,
+      "request_count": 1,
+      "failed_request_count": 0,
+      "retry_count": 0,
+      "prompt_tokens": 24,
+      "total_tokens": 24,
+      "latency_ms": 235.653,
+      "estimated_cost": null,
+      "actual_account_charge": "unknown"
+    }
+  ],
+  "data_scope": "synthetic probe text only; no policy, evaluation, customer, or order data",
+  "vectors_persisted": false,
+  "notes": [
+    "Both exact model IDs appeared in the authenticated provider model catalog and returned 1024-dimensional vectors.",
+    "API response token usage was recorded; the response did not report monetary billing.",
+    "The configured adapter price was unset, so it reported estimated_cost=null.",
+    "Provider's current pricing page lists Pro/BAAI/bge-m3 at CNY 0.07 per million tokens and BAAI/bge-m3 as free; these are distinct IDs. Account credit/voucher deduction was not queried.",
+    "No provider pricing was confirmed for Qwen/Qwen3-Embedding-0.6B during this probe; do not infer its account charge from token usage."
+  ]
+}

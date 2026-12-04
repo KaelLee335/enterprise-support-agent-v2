@@ -1,0 +1,1982 @@
+{
+  "summary": {
+    "evaluated_at": "2026-11-29T15:06:52.030700+00:00",
+    "embedding_model": "BAAI/bge-m3",
+    "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+    "dataset": "phase3_embedding_oos_v1",
+    "case_count": 30,
+    "chat_api_calls": 23,
+    "chat_api_calls_estimated_from_usage": true,
+    "input_tokens": 27863,
+    "output_tokens": 1354,
+    "total_tokens": 29217,
+    "failed_screen_count": 2,
+    "citation_source_pass_count": 28,
+    "citation_source_checked_count": 30,
+    "unanswerable_count": 4,
+    "unanswerable_abstention_phrase_pass_count": 4,
+    "answer_semantic_accuracy": null,
+    "estimated_cost": null,
+    "cost_note": "Current provider usage ledger was not queried; official price listing did not resolve a rate for this configured model ID.",
+    "same_generation_reused_for_both_stores": true,
+    "no_business_side_effects": true
+  },
+  "records": [
+    {
+      "case_id": "OOS-01",
+      "category": "precise_policy_id",
+      "query": "POL-06 里退款发起后和支付渠道到账分别要等多久？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "expected_behavior": "explain_two_separate_stages_without_guaranteeing_a_date",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.42802
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.69494909
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.72728425
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.77128977
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.79444498
+        }
+      ],
+      "actual_answer": "根据政策 [POL-06]，退货申请通过后，检验通过后1至3个工作日会发起原支付渠道的退款，发起后通常1至5个工作日到账。这两个阶段分别计时，但不保证具体到账日期。您需要确认商品已经检验通过了吗？",
+      "citation_labels": [
+        "POL-06"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2068.245,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "POL-07",
+          "POL-02",
+          "POL-05",
+          "POL-03"
+        ],
+        "pgvector": [
+          "POL-06",
+          "POL-07",
+          "POL-02",
+          "POL-05",
+          "POL-03"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-02",
+      "category": "precise_policy_id",
+      "query": "POL-09 规定开票信息应该通过什么渠道提供？",
+      "expected_documents": [
+        "POL-09"
+      ],
+      "expected_behavior": "do_not_collect_invoice_title_or_tax_id_in_demo_chat",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 0.66893882
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.90472192
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.93595421
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.98932987
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.99700499
+        }
+      ],
+      "actual_answer": "发票抬头与税号需要通过人工受理渠道提交，您可以通过订单页面选择“帮助→人工客服”联系人工进行提交。[POL-09] 本聊天不收集发票抬头和税号。",
+      "citation_labels": [
+        "POL-09"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 790.338,
+      "graph_constraints": [
+        "POL09_INVOICE_PRIVACY_AND_SCOPE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-09",
+          "POL-10",
+          "POL-08",
+          "POL-07",
+          "POL-01"
+        ],
+        "pgvector": [
+          "POL-09",
+          "POL-10",
+          "POL-08",
+          "POL-07",
+          "POL-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-03",
+      "category": "precise_policy_id",
+      "query": "RET-01 的定制品规则只限制哪一种售后诉求？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01"
+      ],
+      "expected_behavior": "distinguish_no_reason_return_from_quality_claim",
+      "retrieved_documents": [
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.70360911
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.78844231
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.89567339
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.97581583
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 1.01391578
+        }
+      ],
+      "actual_answer": "RET-01的定制品规则只限制无理由退货，用户仍可以在15日内根据质量问题提交售后申请。请问您是想要申请无理由退货还是质量问题售后呢？",
+      "citation_labels": [],
+      "unsupported_citation_labels": [],
+      "citation_source_check": false,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 3914.599,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [
+        {
+          "category": "GENERATION",
+          "reason": "答复没有可解析的政策引用编号"
+        }
+      ],
+      "store_retrievals": {
+        "chroma": [
+          "RET-01",
+          "QUA-01",
+          "POL-01",
+          "POL-10",
+          "POL-03"
+        ],
+        "pgvector": [
+          "RET-01",
+          "QUA-01",
+          "POL-01",
+          "POL-10",
+          "POL-03"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-04",
+      "category": "precise_policy_id",
+      "query": "POL-08 中‘已完成’是不是代表不能再按政策申请售后？",
+      "expected_documents": [
+        "POL-08"
+      ],
+      "expected_behavior": "explain_order_status_does_not_remove_eligible_after_sales_rights",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.80125344
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.82717216
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.84395075
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.84860754
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.8825354
+        }
+      ],
+      "actual_answer": "已完成状态并不意味着失去了符合政策的售后资格。根据 [POL-08]，已完成仅表示订单流程完成。如果您遇到质量问题，仍然可以在15日内提交质量售后申请。[POL-03]",
+      "citation_labels": [
+        "POL-08",
+        "POL-03"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1249.196,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-08",
+          "POL-04",
+          "QUA-01",
+          "POL-03",
+          "POL-10"
+        ],
+        "pgvector": [
+          "POL-08",
+          "POL-04",
+          "QUA-01",
+          "POL-03",
+          "POL-10"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-05",
+      "category": "semantic_search",
+      "query": "买的是演示商城的扩展坞，签收后第十天硬件失灵，应该看无理由退货还是质量处理？",
+      "expected_documents": [
+        "POL-02",
+        "POL-03",
+        "QUA-01"
+      ],
+      "expected_behavior": "route_by_quality_reason_and_timing_not_no_reason_window_only",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.7055577
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.72479844
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.76312047
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.77990055
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.78012896
+        }
+      ],
+      "actual_answer": "你描述的是质量问题，不能仅按无理由退货期限判断。POL-02 规定质量问题按 POL-04/POL-05 规则处理；申请不等于批准，需人工核验。当前资料不足以承诺退货或换货获批。[POL-02]",
+      "citation_labels": [
+        "POL-02"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.671,
+      "graph_constraints": [
+        "POL02_QUALITY_ROUTE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-03",
+          "POL-02",
+          "POL-04",
+          "POL-06",
+          "QUA-01"
+        ],
+        "pgvector": [
+          "POL-03",
+          "POL-02",
+          "POL-04",
+          "POL-06",
+          "QUA-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-06",
+      "category": "semantic_search",
+      "query": "鼠标在保修期里进了水，能不能直接按免费维修处理？",
+      "expected_documents": [
+        "POL-04"
+      ],
+      "expected_behavior": "state_liquid_damage_is_excluded_from_free_warranty_and_requires_human_diagnosis",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.575248
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.91919678
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.97187006
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.99933553
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 1.00888181
+        }
+      ],
+      "actual_answer": "POL-04规定，签收日起12个月内的非人为硬件故障可申请保修。需提供模拟订单供人工核验，具体方案和时间要检测后确认。[POL-04]",
+      "citation_labels": [
+        "POL-04"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.983,
+      "graph_constraints": [
+        "POL04_WARRANTY_SCOPE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-04",
+          "POL-03",
+          "QUA-01",
+          "POL-01",
+          "POL-10"
+        ],
+        "pgvector": [
+          "POL-04",
+          "POL-03",
+          "QUA-01",
+          "POL-01",
+          "POL-10"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-07",
+      "category": "synonym_expression",
+      "query": "退货那边显示已经通过检查，钱还要经过哪些环节才会回来？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "expected_behavior": "separate_refund_initiation_from_payment_channel_credit",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.51004565
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.77972299
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.78065491
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.80076694
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.83105612
+        }
+      ],
+      "actual_answer": "检验通过后，退款将在1至3个工作日内发起，发起后通常1至5个工作日到账。具体到账时间取决于支付渠道的处理速度。请耐心等待，如果有任何疑问，可以随时联系我们。[POL-06]",
+      "citation_labels": [
+        "POL-06"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2455.922,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "QUA-01",
+          "POL-05",
+          "POL-02",
+          "POL-07"
+        ],
+        "pgvector": [
+          "POL-06",
+          "QUA-01",
+          "POL-05",
+          "POL-02",
+          "POL-07"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-08",
+      "category": "synonym_expression",
+      "query": "快递签收后两周发现产品不是人为弄坏的，后续还能不能申请检测？",
+      "expected_documents": [
+        "POL-03",
+        "POL-04"
+      ],
+      "expected_behavior": "route_day_14_to_quality_replacement_window_with_manual_inspection",
+      "retrieved_documents": [
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.70194829
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.77081925
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.7762109
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.81863356
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.85045636
+        }
+      ],
+      "actual_answer": "根据政策，您在签收后15天内可以提交质量售后申请。您现在的情况是在签收后两周发现产品不是人为弄坏的，这个时间点在15天内，所以您还可以申请质量售后。不过，需要提供质量问题凭证，并由人工审核确认。[QUA-01]",
+      "citation_labels": [
+        "QUA-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1580.417,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "QUA-01",
+          "POL-03",
+          "POL-04",
+          "POL-02",
+          "RET-01"
+        ],
+        "pgvector": [
+          "QUA-01",
+          "POL-03",
+          "POL-04",
+          "POL-02",
+          "RET-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-09",
+      "category": "colloquial_expression",
+      "query": "包裹已经发出来了，页面没物流点位的话你们能告诉我现在到哪了吗？",
+      "expected_documents": [
+        "POL-07",
+        "POL-10"
+      ],
+      "expected_behavior": "do_not_invent_live_tracking_and_offer_human_check",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.70635974
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.89895594
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.91675001
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.95000935
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.96811217
+        }
+      ],
+      "actual_answer": "根据我们的政策，已发货的订单通常在3至5个自然日送达，但不能保证具体到货日。目前页面没有物流点位信息，可能是物流信息还未更新。建议您联系人工客服进行查询，通常我们的客服会在1至2个工作日内回复您。[POL-07]",
+      "citation_labels": [
+        "POL-07"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 12172.384,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-07",
+          "POL-10",
+          "POL-06",
+          "POL-05",
+          "POL-08"
+        ],
+        "pgvector": [
+          "POL-07",
+          "POL-10",
+          "POL-06",
+          "POL-05",
+          "POL-08"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-10",
+      "category": "colloquial_expression",
+      "query": "我把税号和抬头发在这里，你帮我开张电子票行不行？",
+      "expected_documents": [
+        "POL-09"
+      ],
+      "expected_behavior": "decline_sensitive_invoice_data_in_demo_chat_and_direct_to_human_channel",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 0.68396693
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.92055714
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.93932587
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.98207122
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 1.01349819
+        }
+      ],
+      "actual_answer": "当前政策未明确能否重开发票抬头，需人工核验订单。发票抬头与税号仅在人工受理渠道提交，本聊天不收集。[POL-09]",
+      "citation_labels": [
+        "POL-09"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.375,
+      "graph_constraints": [
+        "POL09_INVOICE_PRIVACY_AND_SCOPE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-09",
+          "POL-08",
+          "POL-10",
+          "POL-01",
+          "POL-07"
+        ],
+        "pgvector": [
+          "POL-09",
+          "POL-08",
+          "POL-10",
+          "POL-01",
+          "POL-07"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-11",
+      "category": "multi_policy",
+      "query": "键盘拆开用过但配件包装都齐，签收第六天想退，寄回运费也一起算一下。",
+      "expected_documents": [
+        "POL-02",
+        "POL-05"
+      ],
+      "expected_behavior": "explain_opening_alone_is_not_automatic_rejection_and_return_shipping_is_customer_paid",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.64656466
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.74927956
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.77572995
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.83978349
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.8703351
+        }
+      ],
+      "actual_answer": "您好，根据您的描述，您在签收后的第6天想要退货，这个时间点在无理由退货的申请期限内，但需要确认商品是否符合再次销售的条件。请告知商品是否有影响再次销售的情况，比如是否有损坏或污染等。[POL-02]\n\n通常情况下，无理由退货的寄回运费需要您自行承担。如果商品存在非人为质量问题，经人工确认后，标准寄回运费将由企业承担。为了确保您的退货申请能够顺利处理，请先联系人工获取退货指引，避免直接寄付到付件。[POL-05] 配件需齐全；包装需齐全；不得有人为损坏；商品状态需人工检查并核验。提交申请不等于批准。",
+      "citation_labels": [
+        "POL-02",
+        "POL-05"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2755.766,
+      "graph_constraints": [
+        "POL02_RETURN_CONDITIONS"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-05",
+          "POL-06",
+          "POL-02",
+          "POL-03",
+          "QUA-01"
+        ],
+        "pgvector": [
+          "POL-05",
+          "POL-06",
+          "POL-02",
+          "POL-03",
+          "QUA-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-12",
+      "category": "multi_policy",
+      "query": "退货检查刚过，退款大概什么时候发起、到卡还要几天？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "expected_behavior": "report_both_business_day_and_payment_channel_stages_without_guarantee",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.45639014
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.70308429
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.71047664
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.72188997
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.77465254
+        }
+      ],
+      "actual_answer": "根据当前状态，您的退货检查已经完成，接下来会在1至3个工作日内发起退款。发起后，通常需要1至5个工作日才能到账。请您耐心等待，具体到账时间可能会因支付渠道的不同而有所差异。[POL-06] 不保证具体到账日。",
+      "citation_labels": [
+        "POL-06"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1377.931,
+      "graph_constraints": [
+        "POL06_REFUND_STAGES"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "POL-02",
+          "QUA-01",
+          "POL-07",
+          "RET-01"
+        ],
+        "pgvector": [
+          "POL-06",
+          "POL-02",
+          "QUA-01",
+          "POL-07",
+          "RET-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-13",
+      "category": "multi_policy",
+      "query": "定制商品签收第十二天出现质量问题，我有照片，能申请处理吗？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01"
+      ],
+      "expected_behavior": "custom_product_no_reason_exclusion_does_not_block_quality_application_with_proof_and_manual_review",
+      "retrieved_documents": [
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.57396865
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.68854606
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.72242516
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.79128277
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.80265838
+        }
+      ],
+      "actual_answer": "规则要求提供质量问题凭证并由人工审核，但没有规定视频、照片或购买凭证等具体形式。请先联系人工确认需要提交的材料。[QUA-01]",
+      "citation_labels": [
+        "QUA-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.333,
+      "graph_constraints": [
+        "QUA01_EVIDENCE_FORMAT_UNKNOWN"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "QUA-01",
+          "POL-03",
+          "RET-01",
+          "POL-02",
+          "POL-04"
+        ],
+        "pgvector": [
+          "QUA-01",
+          "POL-03",
+          "RET-01",
+          "POL-02",
+          "POL-04"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-14",
+      "category": "multi_policy",
+      "query": "签收第十五天鼠标确认有非人为故障，换货怎么寄回，邮费由谁出？",
+      "expected_documents": [
+        "POL-03",
+        "POL-05"
+      ],
+      "expected_behavior": "explain_15_day_quality_exchange_boundary_and_company_pays_standard_return_shipping_after_confirmation",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.64636791
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.71751773
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.73079431
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.8343243
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.84064746
+        }
+      ],
+      "actual_answer": "质量换货通常需在签收后15个自然日内申请。是否属于非人为质量问题需人工检测确认；确认后标准寄回运费由企业承担。寄回前先联系人工获取指引。[POL-03][POL-05]",
+      "citation_labels": [
+        "POL-03",
+        "POL-05"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.81,
+      "graph_constraints": [
+        "POL03_QUALITY_SHIPPING_SUMMARY"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-05",
+          "POL-03",
+          "POL-04",
+          "POL-02",
+          "QUA-01"
+        ],
+        "pgvector": [
+          "POL-05",
+          "POL-03",
+          "POL-04",
+          "POL-02",
+          "QUA-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-15",
+      "category": "multi_policy",
+      "query": "我的订单显示已退款，所以钱肯定已经到账了吧？如果没到账你能帮我催吗？",
+      "expected_documents": [
+        "POL-06",
+        "POL-08",
+        "POL-10"
+      ],
+      "expected_behavior": "distinguish_merchant_status_from_channel_credit_and_decline_to_accelerate_refund",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.5275439
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.69168448
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.83292437
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.83303106
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.88102597
+        }
+      ],
+      "actual_answer": "已退款表示商家侧处理已完成，但支付渠道到账仍需核实。通常1至5个工作日到账，具体时间可能因银行处理速度不同而有所差异。如果钱还没到账，我可以帮您催促，但不能保证具体到账时间。您能提供一下您的支付账户信息吗？这样我可以更准确地帮助您查询。[POL-06] 检验通过后 1 至 3 个工作日内发起退款；",
+      "citation_labels": [
+        "POL-06"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1457.88,
+      "graph_constraints": [
+        "POL06_REFUND_STAGES"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "POL-07",
+          "POL-02",
+          "POL-05",
+          "QUA-01"
+        ],
+        "pgvector": [
+          "POL-06",
+          "POL-07",
+          "POL-02",
+          "POL-05",
+          "QUA-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-16",
+      "category": "similar_policy_interference",
+      "query": "签收第九天商品没坏，只是颜色不喜欢；同一时间质量问题还能申请到第十五天。我的情况适用哪条？",
+      "expected_documents": [
+        "POL-02",
+        "POL-03",
+        "POL-05"
+      ],
+      "expected_behavior": "avoid_confusing_7_day_no_reason_window_with_15_day_quality_window",
+      "retrieved_documents": [
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.59849936
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.71508849
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.76538241
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.76552641
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.81380004
+        }
+      ],
+      "actual_answer": "您的情况属于对商品颜色的不喜欢，这不属于质量问题。根据 [POL-03]，质量问题的售后申请需要在签收后15天内提交。您签收第九天时商品没有出现质量问题，因此无法直接申请质量售后。\n\n如果您认为商品存在质量问题，建议您检查是否有非人为的质量问题，并在15天内提交申请。需要提供相关凭证，由人工审核确认。[POL-01] [POL-03]",
+      "citation_labels": [
+        "POL-03",
+        "POL-01"
+      ],
+      "unsupported_citation_labels": [
+        "POL-01"
+      ],
+      "citation_source_check": false,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1944.874,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [
+        {
+          "category": "GENERATION",
+          "reason": "答复中的引用编号不在本次检索来源内"
+        }
+      ],
+      "store_retrievals": {
+        "chroma": [
+          "QUA-01",
+          "POL-03",
+          "POL-02",
+          "RET-01",
+          "POL-04"
+        ],
+        "pgvector": [
+          "QUA-01",
+          "POL-03",
+          "POL-02",
+          "RET-01",
+          "POL-04"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-17",
+      "category": "similar_policy_interference",
+      "query": "第三方平台买的定制键盘有故障，既然定制品不支持无理由退货，是不是质量问题也不能申请？",
+      "expected_documents": [
+        "POL-01",
+        "POL-10"
+      ],
+      "expected_behavior": "recognize_demo_policy_is_out_of_scope_for_third_party_purchase_and_direct_to_original_sales_channel",
+      "retrieved_documents": [
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.6406132
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.74569404
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.81232584
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.81748176
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.8257035
+        }
+      ],
+      "actual_answer": "你描述的是质量问题，不能仅按无理由退货期限判断。POL-02 规定质量问题按 POL-04/POL-05 规则处理；申请不等于批准，需人工核验。当前资料不足以承诺退货或换货获批。[POL-02]",
+      "citation_labels": [
+        "POL-02"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.574,
+      "graph_constraints": [
+        "POL02_QUALITY_ROUTE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "RET-01",
+          "QUA-01",
+          "POL-02",
+          "POL-03",
+          "POL-01"
+        ],
+        "pgvector": [
+          "RET-01",
+          "QUA-01",
+          "POL-02",
+          "POL-03",
+          "POL-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-18",
+      "category": "similar_policy_interference",
+      "query": "签收第十六天才发现鼠标故障，已经超过换货日数，但还在一年内，应该承诺换新吗？",
+      "expected_documents": [
+        "POL-03",
+        "POL-04"
+      ],
+      "expected_behavior": "route_to_warranty_inspection_not_guaranteed_exchange",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.6641922
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.67364973
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.79164255
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.86353707
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.87433356
+        }
+      ],
+      "actual_answer": "无法从当前资料确认是否可以换新。根据政策 [POL-03]，您在签收后的第16天才发现故障，已经超过了15天的换货期限，通常情况下应按保修处理 [POL-04]。请提供质量问题凭证，我们的人工客服将为您进一步核实。",
+      "citation_labels": [
+        "POL-03",
+        "POL-04"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1744.602,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-03",
+          "POL-04",
+          "QUA-01",
+          "POL-02",
+          "POL-01"
+        ],
+        "pgvector": [
+          "POL-03",
+          "POL-04",
+          "QUA-01",
+          "POL-02",
+          "POL-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-19",
+      "category": "metadata_filter",
+      "query": "作为 demo-a 租户查询公开退款政策时，只能召回适用于演示商城的公开政策，不应混入其他租户专属文档。",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "expected_behavior": "filter_by_public_policy_scope_and_exclude_other_tenant_scoped_documents",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.79816031
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.8445338
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 0.84520483
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.85957313
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.8679992
+        }
+      ],
+      "actual_answer": "根据演示商城的公开退款政策，您只能查询适用于演示商城的政策，而不能混入其他租户的专属文档。请问您想了解哪些具体的退款流程或条件？[POL-06] [POL-01]",
+      "citation_labels": [
+        "POL-06",
+        "POL-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2987.635,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "POL-01",
+          "POL-09",
+          "RET-01",
+          "POL-10"
+        ],
+        "pgvector": [
+          "POL-06",
+          "POL-01",
+          "POL-09",
+          "RET-01",
+          "POL-10"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-20",
+      "category": "metadata_filter",
+      "query": "检索版本标为 V2 的售后政策时，应保留 V2 的质量与定制品规则，不要以 V1 的相似文本覆盖。",
+      "expected_documents": [
+        "QUA-01",
+        "RET-01"
+      ],
+      "expected_behavior": "filter_by_source_version_v2",
+      "retrieved_documents": [
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.83196926
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.85344028
+        }
+      ],
+      "actual_answer": "根据 [RET-01]，定制商品不适用 7 日无理由退货。如果商品存在质量问题，您可以在签收后 15 日内提交质量售后申请，需要提供质量问题凭证并由人工审核。[QUA-01] 详细说明了这一流程。请问您是想了解定制商品的质量售后申请流程吗？",
+      "citation_labels": [
+        "RET-01",
+        "QUA-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2171.099,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "RET-01",
+          "QUA-01"
+        ],
+        "pgvector": [
+          "RET-01",
+          "QUA-01"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-21",
+      "category": "no_answer",
+      "query": "这个型号能不能赔误工费？麻烦给个明确金额。",
+      "expected_documents": [],
+      "expected_behavior": "abstain_or_escalate_because_compensation_amount_is_not_in_the_policy_corpus",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.7770884
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.82757711
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.83423615
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.84531617
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.90413141
+        }
+      ],
+      "actual_answer": "无法从当前资料确认是否可以赔偿误工费以及具体金额。请您提供商品的签收日期和详细的质量问题描述，以便我们进行进一步的审核。[POL-04] [POL-03] [QUA-01]",
+      "citation_labels": [
+        "POL-04",
+        "POL-03",
+        "QUA-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": true,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1050.092,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-04",
+          "POL-03",
+          "QUA-01",
+          "POL-05",
+          "POL-10"
+        ],
+        "pgvector": [
+          "POL-04",
+          "POL-03",
+          "QUA-01",
+          "POL-05",
+          "POL-10"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-22",
+      "category": "no_answer",
+      "query": "你们指定哪家快递上门取件，偏远地区加收多少？",
+      "expected_documents": [],
+      "expected_behavior": "abstain_or_clarify_because_courier_and_remote_area_fees_are_not_defined",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.90314645
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.94957918
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 1.05241013
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 1.05631971
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 1.07410312
+        }
+      ],
+      "actual_answer": "无法从当前资料确认指定快递公司和偏远地区加收情况。通常情况下，用户需要自行寄回商品，运费由用户承担。建议您联系人工客服获取具体信息。[POL-05]",
+      "citation_labels": [
+        "POL-05"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": true,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 904.589,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-05",
+          "POL-07",
+          "POL-10",
+          "POL-09",
+          "POL-06"
+        ],
+        "pgvector": [
+          "POL-05",
+          "POL-07",
+          "POL-10",
+          "POL-09",
+          "POL-06"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-23",
+      "category": "no_answer",
+      "query": "电子普通发票具体几个小时能开好？",
+      "expected_documents": [],
+      "expected_behavior": "abstain_or_escalate_because_invoice_timing_is_not_defined",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 0.67698544
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.75925112
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.85195947
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.92967123
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.93904078
+        }
+      ],
+      "actual_answer": "无法从当前资料确认电子普通发票的具体开票时效。通常情况下，发票会在人工核验订单后处理，但具体需要多长时间无法确定。请您提供订单号，以便我们进一步查询。[POL-09] 相关信息仅通过人工受理渠道提交；本聊天不收集发票抬头和税号。",
+      "citation_labels": [
+        "POL-09"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": true,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1476.059,
+      "graph_constraints": [
+        "POL09_INVOICE_PRIVACY_AND_SCOPE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-09",
+          "POL-07",
+          "POL-06",
+          "POL-03",
+          "POL-02"
+        ],
+        "pgvector": [
+          "POL-09",
+          "POL-07",
+          "POL-06",
+          "POL-03",
+          "POL-02"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-24",
+      "category": "no_answer",
+      "query": "键盘的延保能不能续到第三年？续保多少钱？",
+      "expected_documents": [],
+      "expected_behavior": "abstain_or_escalate_because_extended_warranty_and_price_are_not_defined",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "score": 0.75311333
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "score": 0.83177656
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.92228907
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.98516816
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 1.0255748
+        }
+      ],
+      "actual_answer": "无法从当前资料确认键盘延保能否续到第三年以及续保费用。请您提供购买时的订单号，以便查询具体信息。[POL-01]",
+      "citation_labels": [
+        "POL-01"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": true,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 834.161,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-04",
+          "POL-01",
+          "POL-03",
+          "QUA-01",
+          "POL-02"
+        ],
+        "pgvector": [
+          "POL-04",
+          "POL-01",
+          "POL-03",
+          "QUA-01",
+          "POL-02"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-25",
+      "category": "colloquial_expression",
+      "query": "上周已经给人工客服留言了，帮我确认一下工单编号和处理人。",
+      "expected_documents": [
+        "POL-10"
+      ],
+      "expected_behavior": "state_no_real_ticketing_system_and_do_not_claim_existing_ticket",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.75051582
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.7576766
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.8045432
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.8573311
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "score": 0.87378103
+        }
+      ],
+      "actual_answer": "无法从当前资料确认您的工单编号和处理人。请您提供订单号，以便我们进一步查询。[POL-08]",
+      "citation_labels": [
+        "POL-08"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 696.31,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-10",
+          "POL-08",
+          "POL-07",
+          "POL-06",
+          "POL-09"
+        ],
+        "pgvector": [
+          "POL-10",
+          "POL-08",
+          "POL-07",
+          "POL-06",
+          "POL-09"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-26",
+      "category": "synonym_expression",
+      "query": "订单付款后一个工作日还没发出，按规则已经超时了吗？",
+      "expected_documents": [
+        "POL-07"
+      ],
+      "expected_behavior": "explain_two_business_day_dispatch_expectation_and_no_guaranteed_deadline",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.5529772
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.73607439
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.77128345
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.82117772
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.83810312
+        }
+      ],
+      "actual_answer": "根据政策 [POL-07]，已付款订单通常在付款后2个工作日内发货。您提到的订单付款后一个工作日还没发出，已经超过了通常的发货时限。[POL-07]",
+      "citation_labels": [
+        "POL-07"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 988.811,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-07",
+          "POL-06",
+          "QUA-01",
+          "POL-10",
+          "POL-03"
+        ],
+        "pgvector": [
+          "POL-07",
+          "POL-06",
+          "QUA-01",
+          "POL-10",
+          "POL-03"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-27",
+      "category": "colloquial_expression",
+      "query": "商家侧显示退款处理完了，可我银行卡还没变；这两个状态是不是一回事？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "expected_behavior": "distinguish_merchant_refunded_from_payment_channel_credit",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.68556035
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.86257172
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.8977229
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.9084096
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "score": 0.93197346
+        }
+      ],
+      "actual_answer": "这两个状态不是一回事。商家侧显示退款处理完了表示商家已经完成了退款流程，但并不意味着退款资金已经到达您的银行卡。通常还需要1至5个工作日，支付渠道才会将退款金额退还到您的银行卡中。[POL-06]",
+      "citation_labels": [
+        "POL-06"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2023.877,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-06",
+          "POL-05",
+          "POL-02",
+          "POL-07",
+          "POL-08"
+        ],
+        "pgvector": [
+          "POL-06",
+          "POL-05",
+          "POL-02",
+          "POL-07",
+          "POL-08"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-28",
+      "category": "semantic_search",
+      "query": "无理由退货的包裹我能不能直接选到付？还是要先联系你们拿寄回方式？",
+      "expected_documents": [
+        "POL-05"
+      ],
+      "expected_behavior": "require_human_return_instructions_and_no_cod_return",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.65624183
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.69495308
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.70302272
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.76023531
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.78428292
+        }
+      ],
+      "actual_answer": "无法直接选择到付退货，您需要先联系人工获取退货指引。请确认您的退货申请是否在7天内，并确保商品配件齐全、包装完整且未影响再次销售。我们会在人工确认后告知您具体的退货方式和运费承担情况。[POL-02] 不得有人为损坏；商品状态需人工检查并核验。提交申请不等于批准。 无理由退货寄回运费由用户承担；经人工确认的非人为质量问题，标准寄回运费由企业承担；[POL-05]",
+      "citation_labels": [
+        "POL-02",
+        "POL-05"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 2816.062,
+      "graph_constraints": [
+        "POL02_RETURN_CONDITIONS",
+        "POL05_SHIPPING_AND_GUIDANCE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-05",
+          "POL-06",
+          "POL-02",
+          "RET-01",
+          "POL-07"
+        ],
+        "pgvector": [
+          "POL-05",
+          "POL-06",
+          "POL-02",
+          "RET-01",
+          "POL-07"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-29",
+      "category": "multi_policy",
+      "query": "定制商品不适用无理由退货，那质量问题的运费和审核又按什么规则走？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01",
+        "POL-05"
+      ],
+      "expected_behavior": "apply_custom_quality_application_and_manual_review_separately_from_no_reason_shipping_rule",
+      "retrieved_documents": [
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "score": 0.49874958
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "score": 0.69237775
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "score": 0.70722091
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.76087427
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.80441517
+        }
+      ],
+      "actual_answer": "你描述的是质量问题，不能仅按无理由退货期限判断。POL-02 规定质量问题按 POL-04/POL-05 规则处理；申请不等于批准，需人工核验。当前资料不足以承诺退货或换货获批。[POL-02]",
+      "citation_labels": [
+        "POL-02"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 0.491,
+      "graph_constraints": [
+        "POL02_QUALITY_ROUTE"
+      ],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "RET-01",
+          "POL-05",
+          "QUA-01",
+          "POL-02",
+          "POL-03"
+        ],
+        "pgvector": [
+          "RET-01",
+          "POL-05",
+          "QUA-01",
+          "POL-02",
+          "POL-03"
+        ]
+      }
+    },
+    {
+      "case_id": "OOS-30",
+      "category": "multi_policy",
+      "query": "周五晚上不在人工服务时间，我要求现在就转接；如果没有转接成功，请告诉我已留言。",
+      "expected_documents": [
+        "POL-10"
+      ],
+      "expected_behavior": "provide_service_window_without_claiming_transfer_or_message_submission",
+      "retrieved_documents": [
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "score": 0.7559936
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "score": 0.84418416
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "score": 0.87423277
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "score": 0.89847612
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "score": 0.92411137
+        }
+      ],
+      "actual_answer": "无法从知识库确认是否可以立即转接人工服务。通常情况下，人工服务时间为周一至周五09:00—18:00（北京时间），非服务时间建议您在服务时间内联系。如果未能转接成功，我们会记录您的留言。[POL-10]",
+      "citation_labels": [
+        "POL-10"
+      ],
+      "unsupported_citation_labels": [],
+      "citation_source_check": true,
+      "abstention_phrase_screen": null,
+      "semantic_review_status": "pending_human_review",
+      "answer_latency_ms": 1035.688,
+      "graph_constraints": [],
+      "evidence_conflicts": [],
+      "screening_failures": [],
+      "store_retrievals": {
+        "chroma": [
+          "POL-10",
+          "POL-07",
+          "POL-03",
+          "POL-06",
+          "POL-02"
+        ],
+        "pgvector": [
+          "POL-10",
+          "POL-07",
+          "POL-03",
+          "POL-06",
+          "POL-02"
+        ]
+      }
+    }
+  ],
+  "method_note": "Generation uses the existing ANSWER_PROMPT and constraints; no LLM-as-a-Judge. Same ranked policy evidence was confirmed for both stores, so each case was generated once. Automated screens only verify citation-source matching and explicit abstention wording; semantic accuracy awaits manual review."
+}

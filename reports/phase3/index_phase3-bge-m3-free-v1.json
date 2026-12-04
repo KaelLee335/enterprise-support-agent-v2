@@ -1,0 +1,51 @@
+{
+  "phase": "3.4",
+  "indexed_at": "2026-11-29T14:20:27.871809+00:00",
+  "experiment_id": "phase3-bge-m3-free-v1",
+  "embedding_model": "BAAI/bge-m3",
+  "embedding_dimension": 1024,
+  "policy_files": 12,
+  "chunks": 12,
+  "same_vectors_written_to_both_stores": true,
+  "vector_readback_check": {
+    "chroma_chunks": 12,
+    "pgvector_chunks": 12,
+    "content_sets_match": true,
+    "dimensions_match": 1024,
+    "max_absolute_numeric_difference": 6.784248357538658e-09,
+    "difference_note": "Both stores received the same provider vector array; the tiny read-back difference is float serialization/precision."
+  },
+  "pgvector": {
+    "result": {
+      "dry_run": false,
+      "documents": 12,
+      "chunks": 12,
+      "embedded": 12,
+      "unchanged": 0,
+      "reactivated": 0
+    },
+    "documents": 12,
+    "chunks": 12
+  },
+  "chroma": {
+    "collection": "support_agent_policies_0479c2f5d4c1",
+    "written": 12,
+    "count": 12
+  },
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-m3",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 2028,
+    "total_tokens": 2028,
+    "total_latency_ms": 690.409,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "data_scope": "fictional after-sales policy documents only"
+}

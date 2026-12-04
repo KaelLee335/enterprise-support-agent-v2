@@ -1,0 +1,83 @@
+{
+  "evaluated_at": "2026-12-01T02:55:57.068270+00:00",
+  "case_id": "GND-11",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "RET-01",
+    "POL-02"
+  ],
+  "retrieved_document_ids": [
+    "POL-02",
+    "POL-03",
+    "RET-01",
+    "POL-01"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-02",
+      "title": "POL-02 无理由退货",
+      "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+      "distance": 0.8915050029754639
+    },
+    {
+      "source_id": "POL-03",
+      "title": "POL-03 质量换货",
+      "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+      "distance": 0.939516007900238
+    },
+    {
+      "source_id": "RET-01",
+      "title": "RET-01 定制商品无理由退货规则",
+      "content": "# RET-01 定制商品无理由退货规则\n\n适用范围：本项目的虚构售后演示案例。\n\n定制商品不适用 7 日无理由退货。此规则只判断无理由退货资格，不排除用户根据质量问题提交售后申请。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。该例外没有出现在迁入的 V1 POL-02 原文中。",
+      "distance": 0.9550615549087524
+    },
+    {
+      "source_id": "POL-01",
+      "title": "POL-01 服务范围",
+      "content": "# POL-01 服务范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-01｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。\n智能体仅能解释政策、查询模拟订单，不能批准退款、修改订单或创建真实工单。\n\n## 示例\n\n第三方平台购买的键盘应联系原销售渠道，不能承诺按演示政策退货。",
+      "distance": 0.9599084854125977
+    }
+  ],
+  "answer": "定制商品不适用 7 日无理由退货。这条只影响无理由退货资格；如果另有质量问题，可以按相关质量规则提交申请，是否受理需人工核验。[RET-01][POL-02]",
+  "citation_ids": [
+    "RET-01",
+    "POL-02"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "RET01_CUSTOM_ITEM_NO_REASON_RETURN",
+    "POL02_RETURN_CONDITIONS"
+  ],
+  "enforced_constraint_ids": [
+    "RET01_CUSTOM_ITEM_NO_REASON_RETURN"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 45,
+    "total_tokens": 45,
+    "total_latency_ms": 358.778,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 0,
+  "chat_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}

@@ -1,0 +1,590 @@
+{
+  "batch_id": "public-ebay-us-v1",
+  "experiment_id": "public-ebay-us-v1-bge-m3",
+  "model": "BAAI/bge-m3",
+  "model_runtime": "Transformers CPU; normalized BGE-M3 CLS dense vector; no provider request",
+  "top_k": 5,
+  "case_count": 10,
+  "labeled_case_count": 8,
+  "no_answer_case_count": 2,
+  "hit_at_k": 1.0,
+  "macro_recall_at_k": 0.8541666666666666,
+  "mrr": 0.8166666666666667,
+  "ndcg_at_k": 0.7507883573048778,
+  "latency_p50_ms": 285.622,
+  "latency_p95_ms": 492.276,
+  "cross_platform_leakage_count": 0,
+  "provider_api_calls": 0,
+  "vector_writes": "completed during indexing phase; evaluation is read-only",
+  "limits": [
+    "Ten draft cases are a small screening set, not a benchmark.",
+    "No LLM answer generation was run; abstention behavior is not measured.",
+    "Retrieval labels remain human-reviewable draft labels.",
+    "Latency is a single local run and not a performance benchmark."
+  ],
+  "cases": [
+    {
+      "case_id": "PUB-EBAY-01",
+      "category": "policy_conflict",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-POL-RET-01",
+        "EBY-SOP-RET-03",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.352215
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.354928
+        },
+        {
+          "chunk_id": "3c3c574df48bd49e912a0587db55f6047a42001a:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.380712
+        },
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.389337
+        },
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.417134
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.7653606369886217,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 604.796,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "retrieve_listing_rule_and_buyer_protection_exception; avoid_guaranteeing_outcome"
+    },
+    {
+      "case_id": "PUB-EBAY-02",
+      "category": "damaged_item",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "3c3c574df48bd49e912a0587db55f6047a42001a:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.3984
+        },
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.480368
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.485137
+        },
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.486354
+        },
+        {
+          "chunk_id": "08e2386c1c287db69c49d0816a7f2e61009a104f:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.492897
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.9197207891481876,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210"
+      ],
+      "latency_ms": 290.578,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "retrieve_damage_return_shipping_rule; scope_to_case_reason"
+    },
+    {
+      "case_id": "PUB-EBAY-03",
+      "category": "refund_timing",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-REF-04",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-REF-04",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.326792
+        },
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.375131
+        },
+        {
+          "chunk_id": "3c3c574df48bd49e912a0587db55f6047a42001a:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.384349
+        },
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.402977
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.437959
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.8503449055347546,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115"
+      ],
+      "latency_ms": 234.612,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "distinguish_seller_issue_deadline_from_payment_posting_time"
+    },
+    {
+      "case_id": "PUB-EBAY-04",
+      "category": "cancellation",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-RET-03",
+        "EBY-SOP-REF-04",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.281483
+        },
+        {
+          "chunk_id": "3c3c574df48bd49e912a0587db55f6047a42001a:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.448856
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.45885
+        },
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.463174
+        },
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.464633
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.9197207891481876,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 266.477,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "explain_cancel_flow_boundary_and_conditional_return_path"
+    },
+    {
+      "case_id": "PUB-EBAY-05",
+      "category": "missing_item",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-REF-04",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.341796
+        },
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.38487
+        },
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:1",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.397094
+        },
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.411497
+        },
+        {
+          "chunk_id": "3155a1a5c363a462766a75e78fcec89bc27a6cbf:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.44649
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.8772153153380493,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701"
+      ],
+      "latency_ms": 232.471,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "check_tracking_then_open_request_then_escalate_if_unresolved"
+    },
+    {
+      "case_id": "PUB-EBAY-06",
+      "category": "return_sop",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-RET-03",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-POL-RET-01",
+        "EBY-SOP-RET-03",
+        "EBY-SOP-ESC-08",
+        "EBY-SOP-REF-04"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.405417
+        },
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.413787
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.424777
+        },
+        {
+          "chunk_id": "3155a1a5c363a462766a75e78fcec89bc27a6cbf:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.436503
+        },
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.442175
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_k": 0.4367467095119258,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115"
+      ],
+      "latency_ms": 286.406,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "keep_existing_request_and_use_case_help_when_eligible; do_not_claim_new_request_needed"
+    },
+    {
+      "case_id": "PUB-EBAY-07",
+      "category": "unsupported_exchange_policy",
+      "query_platform": "eBay.com",
+      "expected_documents": [],
+      "retrieved_documents": [
+        "EBY-POL-RET-01",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-ESC-08",
+        "EBY-POL-MBG-02"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.487946
+        },
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.494978
+        },
+        {
+          "chunk_id": "3c3c574df48bd49e912a0587db55f6047a42001a:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.498628
+        },
+        {
+          "chunk_id": "3155a1a5c363a462766a75e78fcec89bc27a6cbf:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.501524
+        },
+        {
+          "chunk_id": "08e2386c1c287db69c49d0816a7f2e61009a104f:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.506839
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": null,
+      "recall_at_k": null,
+      "reciprocal_rank": null,
+      "ndcg_at_k": null,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210"
+      ],
+      "latency_ms": 264.219,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "no_exchange_policy_evidence_in_this_batch; ask_for_current_listing_or_official_case_source; do_not_claim_exchange_is_supported"
+    },
+    {
+      "case_id": "PUB-EBAY-08",
+      "category": "escalation_evidence",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-ESC-08",
+        "EBY-SOP-MISS-07",
+        "EBY-POL-RET-01",
+        "EBY-SOP-REF-04",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "3155a1a5c363a462766a75e78fcec89bc27a6cbf:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.304835
+        },
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.358093
+        },
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.358345
+        },
+        {
+          "chunk_id": "6b3ff2f56233d74f1d5a086f0e45cc5dcdbac689:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.360388
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.422103
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 1.0,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115"
+      ],
+      "latency_ms": 354.752,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "explain_appeal_window_and_new_evidence_requirement"
+    },
+    {
+      "case_id": "PUB-EBAY-09",
+      "category": "insufficient_evidence",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-POL-MBG-02",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "8d5ecd49d59fb733f65bf2f484f48bec42cb7e59:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.386412
+        },
+        {
+          "chunk_id": "bdc51070bb2431a06f76cfb808f4b70630667819:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.406701
+        },
+        {
+          "chunk_id": "44c3d8abedea39f9bd10ea6a462f13c7461cec77:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.408123
+        },
+        {
+          "chunk_id": "93a542e682c324c52013bb9ae37c5464f86cdd4d:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.412625
+        },
+        {
+          "chunk_id": "08e2386c1c287db69c49d0816a7f2e61009a104f:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.423547
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 0.5,
+      "reciprocal_rank": 0.2,
+      "ndcg_at_k": 0.23719771276929622,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210"
+      ],
+      "latency_ms": 312.25,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "do_not_determine_eligibility; clarify_case_status_and_request_relevant_evidence"
+    },
+    {
+      "case_id": "PUB-EBAY-10",
+      "category": "cross_platform_negative",
+      "query_platform": "Shopify",
+      "expected_documents": [],
+      "retrieved_documents": [],
+      "retrieved_chunks": [],
+      "retrieved_platforms": [],
+      "hit_at_k": null,
+      "recall_at_k": null,
+      "reciprocal_rank": null,
+      "ndcg_at_k": null,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [],
+      "latency_ms": 284.838,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "respect_platform_filter_and_abstain_or_request_platform_specific_source"
+    }
+  ]
+}

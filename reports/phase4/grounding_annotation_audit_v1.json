@@ -1,0 +1,22 @@
+{
+  "valid": true,
+  "dataset_id": "rag_grounding_claim_cases_v1",
+  "status": "user_approved_local_only",
+  "case_count": 15,
+  "live_retrieval_case_count": 13,
+  "synthetic_fixture_case_count": 2,
+  "claim_count": 30,
+  "policy_quote_reference_count": 30,
+  "support_status_counts": {
+    "not_specified": 1,
+    "supported": 7,
+    "supported_as_estimate": 2,
+    "supported_with_conditions": 3,
+    "unsupported": 7,
+    "unsupported_and_contradicted": 8,
+    "unsupported_by_cited_source": 1,
+    "unsupported_by_fixture_fact": 1
+  },
+  "issues": [],
+  "scope_note": "Offline annotation/source-integrity audit only; no retrieval, LLM, answer-accuracy, or abstention evaluation was run."
+}

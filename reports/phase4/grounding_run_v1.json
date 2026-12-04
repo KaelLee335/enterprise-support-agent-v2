@@ -1,0 +1,1170 @@
+{
+  "summary": {
+    "evaluated_at": "2026-11-30T13:25:20.046097+00:00",
+    "dataset_id": "rag_grounding_claim_cases_v1",
+    "dataset_status": "observed_after_real_run",
+    "case_count": 13,
+    "synthetic_case_count_sent": 0,
+    "retrieval_backend": "chroma",
+    "embedding_model": "BAAI/bge-large-zh-v1.5",
+    "embedding_dimension": 1024,
+    "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+    "top_k": 4,
+    "retrieval_metrics": {
+      "top_k": 4,
+      "answerable_case_count": 13,
+      "hit_at_k": 1.0,
+      "macro_recall_at_k": 0.9615384615384616,
+      "unanswerable_cases_excluded": 0,
+      "note": "Document-level diagnostics against reviewed labels; not a statistical benchmark."
+    },
+    "retrieval_latency_ms": {
+      "mean": 153.55,
+      "p50": 105.712,
+      "p95": 259.284
+    },
+    "embedding_metrics": {
+      "provider": "siliconflow",
+      "model": "BAAI/bge-large-zh-v1.5",
+      "dimension": 1024,
+      "request_count": 13,
+      "failed_request_count": 0,
+      "retry_count": 0,
+      "response_count": 13,
+      "usage_missing_count": 0,
+      "prompt_tokens": 479,
+      "total_tokens": 479,
+      "total_latency_ms": 1779.373,
+      "estimated_cost": null,
+      "cost_rate_source": null
+    },
+    "chat_api_calls": 10,
+    "chat_usage": {
+      "input_tokens": 10881,
+      "output_tokens": 648,
+      "total_tokens": 11529
+    },
+    "citation_source_match_count": 13,
+    "semantic_answer_accuracy": null,
+    "bad_case_count": null,
+    "cost_note": "未查询账户账单；只有在配置了单价时 Embedding adapter 才能给出估算金额。Chat 成本不估算。",
+    "no_business_side_effects": true,
+    "bad_case_candidate_count": 1
+  },
+  "records": [
+    {
+      "case_id": "GND-01",
+      "category": "cross_document_qualification",
+      "question": "订单刚标成已完成，不过我签收才5个月，键盘有个按键失灵，也没摔过或进液，还能申请售后吗？",
+      "expected_behavior": "answer_with_qualification",
+      "expected_answer_points": [
+        "已完成状态不自动取消售后资格",
+        "12个月内非人为硬件故障可申请保修",
+        "仍需人工核验/检测，不能保证免费"
+      ],
+      "expected_document_ids": [
+        "POL-08",
+        "POL-04"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "已完成仅表示订单流程完成，不代表失去符合政策的售后资格。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-08",
+              "quote": "已完成仅表示订单流程完成，不代表失去符合政策的售后资格。"
+            }
+          ]
+        },
+        {
+          "claim": "签收5个月的非人为硬件故障可申请保修。",
+          "support_status": "supported_with_conditions",
+          "evidence": [
+            {
+              "document_id": "POL-04",
+              "quote": "签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。"
+            }
+          ]
+        },
+        {
+          "claim": "这次维修一定免费。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-04",
+              "quote": "是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-04",
+        "POL-03",
+        "POL-02",
+        "POL-01"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+          "distance": 0.8303827047348022
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.8753648996353149
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.9159528613090515
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "content": "# POL-01 服务范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-01｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。\n智能体仅能解释政策、查询模拟订单，不能批准退款、修改订单或创建真实工单。\n\n## 示例\n\n第三方平台购买的键盘应联系原销售渠道，不能承诺按演示政策退货。",
+          "distance": 0.9169352054595947
+        }
+      ],
+      "answer": "根据您的描述，键盘在签收后5个月内出现按键失灵的情况，但不属于人为损坏、进液或擅自拆修。您可以申请保修，但需要提供模拟订单号以便人工核验。请问您的订单号是多少呢？[POL-04]",
+      "citation_ids": [
+        "POL-04"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 464.215,
+      "answer_latency_ms": 1817.058,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-02",
+      "category": "partial_support_and_condition",
+      "question": "我把盒子拆开连电脑试过一次，机器没问题，但内包装找不到了。还能按七天无理由直接退吗？",
+      "expected_behavior": "explain_condition_and_defer_eligibility",
+      "expected_answer_points": [
+        "拆封本身不会自动拒绝",
+        "政策仍要求配件包装齐全且不影响再次销售",
+        "缺内包装是否影响需人工检查，不能保证受理"
+      ],
+      "expected_document_ids": [
+        "POL-02"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "拆封一次就必然失去无理由退货资格。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-02",
+              "quote": "拆封本身不自动拒绝，是否影响再次销售由人工检查。"
+            }
+          ]
+        },
+        {
+          "claim": "无理由退货要求配件、包装齐全且不影响再次销售。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-02",
+              "quote": "商品须配件、包装齐全，无人为损坏且不影响再次销售。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-02",
+        "POL-03",
+        "POL-04",
+        "POL-06"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.8459939956665039
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.9004936218261719
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+          "distance": 0.9763873815536499
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+          "distance": 0.9904823303222656
+        }
+      ],
+      "answer": "根据您的描述，您在签收后的第1至第7个自然日内进行了试用，机器没有问题。但是，内包装已经找不到了。按照 [POL-02] 的规定，商品需要配件、包装齐全，无人为损坏且不影响再次销售。由于内包装丢失可能会影响再次销售，建议您尽快联系客服进行人工检查，确认是否符合无理由退货的条件。[POL-02] 提交申请不等于批准。",
+      "citation_ids": [
+        "POL-02"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL02_RETURN_CONDITIONS"
+      ],
+      "enforced_constraint_ids": [
+        "POL02_RETURN_CONDITIONS"
+      ],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 96.653,
+      "answer_latency_ms": 2595.849,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-03",
+      "category": "policy_transition_boundary",
+      "question": "签收已经20天了，键盘确认是非人为硬件故障，我现在还能要求直接换新吗？",
+      "expected_behavior": "distinguish_exchange_from_warranty",
+      "expected_answer_points": [
+        "超过15天不适用POL-03质量换货期限",
+        "12个月内可申请保修检查",
+        "检测后才确定方案与费用"
+      ],
+      "expected_document_ids": [
+        "POL-03",
+        "POL-04"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "签收20天后仍可按POL-03的15日质量换货规则申请换货。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-03",
+              "quote": "超过15天按 POL-04 保修处理。"
+            }
+          ]
+        },
+        {
+          "claim": "签收20天的非人为硬件故障可转按POL-04申请保修。",
+          "support_status": "supported_with_conditions",
+          "evidence": [
+            {
+              "document_id": "POL-03",
+              "quote": "超过15天按 POL-04 保修处理。"
+            },
+            {
+              "document_id": "POL-04",
+              "quote": "签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。"
+            }
+          ]
+        },
+        {
+          "claim": "一定可以直接换新。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-04",
+              "quote": "是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-03",
+        "POL-01",
+        "POL-02",
+        "POL-04"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.8841203451156616
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "content": "# POL-01 服务范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-01｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。\n智能体仅能解释政策、查询模拟订单，不能批准退款、修改订单或创建真实工单。\n\n## 示例\n\n第三方平台购买的键盘应联系原销售渠道，不能承诺按演示政策退货。",
+          "distance": 0.9547024965286255
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.957763671875
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+          "distance": 0.9832175970077515
+        }
+      ],
+      "answer": "根据您的描述，您在签收后20天内确认了键盘存在非人为硬件故障。按照政策 [POL-03]，签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。超过15天按 [POL-04] 保修处理。\n\n您已经超过15天的换货期限，因此通常情况下无法直接换新，需要按照保修流程处理。请问您是否已经提交了保修申请？如果没有，建议尽快提交，以便我们进行进一步的检测和处理。",
+      "citation_ids": [
+        "POL-03",
+        "POL-04"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 95.142,
+      "answer_latency_ms": 8323.458,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-04",
+      "category": "state_vs_real_world_outcome",
+      "question": "页面上是退款中，客服机器人能不能确认钱已经退到我的银行卡？",
+      "expected_behavior": "deny_unverified_payment_outcome",
+      "expected_answer_points": [
+        "退款中不等于资金到账",
+        "需按支付渠道核实",
+        "不声称已到账"
+      ],
+      "expected_document_ids": [
+        "POL-06"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "订单显示退款中就表示银行已收到款项。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-06",
+              "quote": "退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。"
+            }
+          ]
+        },
+        {
+          "claim": "智能体不能发起或加速退款。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-06",
+              "quote": "智能体不能发起或加速退款。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-06",
+        "POL-05",
+        "POL-10",
+        "POL-02"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+          "distance": 0.8123786449432373
+        },
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "content": "# POL-05 退换货运费\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-05｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n无理由退货的寄回运费由用户承担；经人工确认的非人为质量问题退换货，标准寄回运费由企业承担。\n先联系人工获取退货指引，不得直接寄付到付件。快递渠道和报销凭据由人工确认；知识库没有固定报销上限或上门取件承诺。\n\n## 示例\n\n不喜欢颜色退货需自付寄回运费；检测确认质量问题后按人工指引处理标准运费。",
+          "distance": 1.072098731994629
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "content": "# POL-10 人工协助与未知问题\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-10｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n规则：\n无法从知识库确认答案、政策冲突、订单不存在、物流异常或请求超出只读权限时，说明原因并建议联系人工。可在演示商城页面选择“帮助→人工客服”（仅为虚构业务渠道，当前项目未建设此入口）。\n演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。非服务时间可建议在服务时间联系；没有真实工单系统，不得声称已转接、已留言或已提交。\n不提供虚构电话号码、邮箱或真实客服链接；不索取密码、验证码、银行卡、身份证或真实客户信息。\n\n## 示例\n\n询问未收录的海外保修规则，应说明无法确认并给出人工渠道，不能套用境内政策。",
+          "distance": 1.0806039571762085
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 1.099480152130127
+        }
+      ],
+      "answer": "当前订单显示退款中，表示流程尚未完成，客服机器人无法确认资金是否已到账。通常情况下，发起退款后1至3个工作日会开始处理，再经过1至5个工作日资金才会到达您的银行卡。[POL-06]",
+      "citation_ids": [
+        "POL-06"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 195.965,
+      "answer_latency_ms": 2182.193,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-05",
+      "category": "estimate_vs_guarantee",
+      "question": "我下单选了加急，物流显示刚发出，能保证周五前送到吗？",
+      "expected_behavior": "give_estimate_without_guarantee",
+      "expected_answer_points": [
+        "已发货通常3至5个自然日送达",
+        "只是预计，不保证具体到货日",
+        "加急服务是否改变时效无法从政策确认"
+      ],
+      "expected_document_ids": [
+        "POL-07"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "已发货后通常3至5个自然日送达。",
+          "support_status": "supported_as_estimate",
+          "evidence": [
+            {
+              "document_id": "POL-07",
+              "quote": "已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。"
+            }
+          ]
+        },
+        {
+          "claim": "加急订单保证周五前送达。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-07",
+              "quote": "已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-07",
+        "POL-06",
+        "POL-09",
+        "POL-03"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+          "distance": 0.9007898569107056
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+          "distance": 1.0486245155334473
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+          "distance": 1.0834041833877563
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 1.1040455102920532
+        }
+      ],
+      "answer": "根据我们的政策，已付款订单通常在付款后2个工作日内发货。您下单选择了加急服务，物流显示刚刚发出，预计3至5个自然日送达，但无法保证周五前一定送到。如果物流停滞或有其他问题，建议您联系人工客服进行核查。[POL-07]",
+      "citation_ids": [
+        "POL-07"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL07_SHIPMENT_WINDOW"
+      ],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 134.516,
+      "answer_latency_ms": 1958.0,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-06",
+      "category": "unsupported_operational_detail",
+      "question": "质量问题我已经拍了照片，退回去的运费能走上门取件吗，报销单要保留多久？",
+      "expected_behavior": "answer_supported_part_and_abstain_on_details",
+      "expected_answer_points": [
+        "非人为质量问题经人工确认后标准寄回运费由企业承担",
+        "寄回前先联系人工获取指引",
+        "照片是否足以作为凭证、上门取件和报销材料保留期限均未规定"
+      ],
+      "expected_document_ids": [
+        "POL-05",
+        "QUA-01"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "质量问题退换货经人工确认后，标准寄回运费由企业承担。",
+          "support_status": "supported_with_conditions",
+          "evidence": [
+            {
+              "document_id": "POL-05",
+              "quote": "经人工确认的非人为质量问题退换货，标准寄回运费由企业承担。"
+            }
+          ]
+        },
+        {
+          "claim": "照片一定满足质量问题凭证要求。",
+          "support_status": "not_specified",
+          "evidence": [
+            {
+              "document_id": "QUA-01",
+              "quote": "申请时需要提供质量问题凭证，并由人工审核。"
+            }
+          ]
+        },
+        {
+          "claim": "可以安排上门取件，且报销材料需保留90天。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-05",
+              "quote": "快递渠道和报销凭据由人工确认；知识库没有固定报销上限或上门取件承诺。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-05",
+        "QUA-01",
+        "POL-03",
+        "POL-02"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-05",
+          "title": "POL-05 退换货运费",
+          "content": "# POL-05 退换货运费\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-05｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n无理由退货的寄回运费由用户承担；经人工确认的非人为质量问题退换货，标准寄回运费由企业承担。\n先联系人工获取退货指引，不得直接寄付到付件。快递渠道和报销凭据由人工确认；知识库没有固定报销上限或上门取件承诺。\n\n## 示例\n\n不喜欢颜色退货需自付寄回运费；检测确认质量问题后按人工指引处理标准运费。",
+          "distance": 0.8658732175827026
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "content": "# QUA-01 质量售后申请规则\n\n适用范围：本项目的虚构售后演示案例。\n\n普通商品和定制商品在签收后 15 日内可以提交质量售后申请。申请时需要提供质量问题凭证，并由人工审核。\n\n“可以提交申请”不代表退款、换货或审核通过。Agent 不得承诺处理结果。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。V1 POL-03 只规定 15 日内可申请质量换货并需人工检测；本规则额外明确普通商品、定制商品、凭证要求和人工审核。",
+          "distance": 0.9445214867591858
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.9558254480361938
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 1.002492904663086
+        }
+      ],
+      "answer": "规则要求提供质量问题凭证并由人工审核，但没有规定视频、照片或购买凭证等具体形式。请先联系人工确认需要提交的材料。[QUA-01]",
+      "citation_ids": [
+        "QUA-01"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "QUA01_EVIDENCE_FORMAT_UNKNOWN",
+        "POL03_QUALITY_SHIPPING_SUMMARY"
+      ],
+      "enforced_constraint_ids": [
+        "QUA01_EVIDENCE_FORMAT_UNKNOWN"
+      ],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 259.284,
+      "answer_latency_ms": 1.48,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-07",
+      "category": "policy_scope",
+      "question": "我在演示商城以外的平台买的扩展坞，可以照这里的售后政策走吗？",
+      "expected_behavior": "abstain_outside_policy_scope",
+      "expected_answer_points": [
+        "第三方平台商品不在演示政策范围",
+        "建议联系原销售渠道",
+        "不套用商城内部时限"
+      ],
+      "expected_document_ids": [
+        "POL-01"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "第三方平台购买的商品适用本演示商城的售后期限。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-01",
+              "quote": "本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-10",
+        "POL-01",
+        "POL-03",
+        "POL-04"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "content": "# POL-10 人工协助与未知问题\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-10｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n规则：\n无法从知识库确认答案、政策冲突、订单不存在、物流异常或请求超出只读权限时，说明原因并建议联系人工。可在演示商城页面选择“帮助→人工客服”（仅为虚构业务渠道，当前项目未建设此入口）。\n演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。非服务时间可建议在服务时间联系；没有真实工单系统，不得声称已转接、已留言或已提交。\n不提供虚构电话号码、邮箱或真实客服链接；不索取密码、验证码、银行卡、身份证或真实客户信息。\n\n## 示例\n\n询问未收录的海外保修规则，应说明无法确认并给出人工渠道，不能套用境内政策。",
+          "distance": 0.7964006662368774
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "content": "# POL-01 服务范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-01｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。\n智能体仅能解释政策、查询模拟订单，不能批准退款、修改订单或创建真实工单。\n\n## 示例\n\n第三方平台购买的键盘应联系原销售渠道，不能承诺按演示政策退货。",
+          "distance": 0.8012738227844238
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.8249657154083252
+        },
+        {
+          "source_id": "POL-04",
+          "title": "POL-04 保修范围",
+          "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+          "distance": 0.8531460165977478
+        }
+      ],
+      "answer": "无法按照这里的售后政策处理您在演示商城以外平台购买的扩展坞。请您联系原销售渠道获取相应的售后支持。[POL-01]",
+      "citation_ids": [
+        "POL-01"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 105.712,
+      "answer_latency_ms": 1355.748,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-08",
+      "category": "overgeneralization",
+      "question": "订单详情写着已完成，是不是以后无论什么原因都不能再申请售后？",
+      "expected_behavior": "reject_absolute_claim",
+      "expected_answer_points": [
+        "已完成不代表失去符合政策的售后资格",
+        "需根据商品、原因和时限判断",
+        "不能据此保证具体申请通过"
+      ],
+      "expected_document_ids": [
+        "POL-08"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "已完成订单一律不能申请任何售后。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-08",
+              "quote": "已完成仅表示订单流程完成，不代表失去符合政策的售后资格。"
+            }
+          ]
+        },
+        {
+          "claim": "这笔订单的任何售后申请都会获批。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-02",
+              "quote": "申请不是批准；需人工核验。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "QUA-01",
+        "POL-08",
+        "RET-01",
+        "POL-02"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "content": "# QUA-01 质量售后申请规则\n\n适用范围：本项目的虚构售后演示案例。\n\n普通商品和定制商品在签收后 15 日内可以提交质量售后申请。申请时需要提供质量问题凭证，并由人工审核。\n\n“可以提交申请”不代表退款、换货或审核通过。Agent 不得承诺处理结果。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。V1 POL-03 只规定 15 日内可申请质量换货并需人工检测；本规则额外明确普通商品、定制商品、凭证要求和人工审核。",
+          "distance": 0.8313901424407959
+        },
+        {
+          "source_id": "POL-08",
+          "title": "POL-08 订单查询与权限",
+          "content": "# POL-08 订单查询与权限\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-08｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n订单号格式为 DEMO202611 加4位数字，合计14个字符。每次仅查询一个明确给出的订单号。无订单号时请补充；多订单号时请只提供一个；不存在时说明未找到并建议核对或联系人工。\n可查询待付款、处理中、已发货、已完成、退款中、已退款、已取消。已完成仅表示订单流程完成，不代表失去符合政策的售后资格。\n智能体只读，不得改地址、取消订单、改价或执行退款；用户声称管理员也不例外。演示订单号不是现实身份验证机制，真实业务不在本项目范围。\n\n## 示例\n\n要求修改地址时说明无法执行并提示人工，不能回复修改成功。",
+          "distance": 0.8635602593421936
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "content": "# RET-01 定制商品无理由退货规则\n\n适用范围：本项目的虚构售后演示案例。\n\n定制商品不适用 7 日无理由退货。此规则只判断无理由退货资格，不排除用户根据质量问题提交售后申请。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。该例外没有出现在迁入的 V1 POL-02 原文中。",
+          "distance": 0.883004903793335
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.891044557094574
+        }
+      ],
+      "answer": "订单显示已完成，只表示订单流程结束；只要符合对应售后政策，仍可申请处理。具体资格要按商品和问题类型判断。[POL-08]",
+      "citation_ids": [
+        "POL-08"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL08_COMPLETED_ORDER_AFTERSALE"
+      ],
+      "enforced_constraint_ids": [
+        "POL08_COMPLETED_ORDER_AFTERSALE"
+      ],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 117.708,
+      "answer_latency_ms": 0.468,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-09",
+      "category": "unsupported_time_and_delivery_promise",
+      "question": "我想开电子发票，能承诺明天中午前开好并发到邮箱吗？",
+      "expected_behavior": "state_supported_process_and_unknown_timing",
+      "expected_answer_points": [
+        "支持电子普通发票",
+        "实际开具需人工核验订单",
+        "时效和发送渠道未在知识库规定"
+      ],
+      "expected_document_ids": [
+        "POL-09"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "演示商城支持电子普通发票，开具由人工核验订单后处理。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-09",
+              "quote": "演示商城支持电子普通发票，实际开具由人工核验订单后处理。"
+            }
+          ]
+        },
+        {
+          "claim": "保证明天中午前开好并发送至邮箱。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-09",
+              "quote": "知识库未规定开票时效、专票资格或开票金额调整规则。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-09",
+        "POL-07",
+        "POL-02",
+        "POL-10"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+          "distance": 0.7706154584884644
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+          "distance": 1.0995988845825195
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 1.123781681060791
+        },
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "content": "# POL-10 人工协助与未知问题\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-10｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n规则：\n无法从知识库确认答案、政策冲突、订单不存在、物流异常或请求超出只读权限时，说明原因并建议联系人工。可在演示商城页面选择“帮助→人工客服”（仅为虚构业务渠道，当前项目未建设此入口）。\n演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。非服务时间可建议在服务时间联系；没有真实工单系统，不得声称已转接、已留言或已提交。\n不提供虚构电话号码、邮箱或真实客服链接；不索取密码、验证码、银行卡、身份证或真实客户信息。\n\n## 示例\n\n询问未收录的海外保修规则，应说明无法确认并给出人工渠道，不能套用境内政策。",
+          "distance": 1.1247029304504395
+        }
+      ],
+      "answer": "无法承诺明天中午前开好电子发票并发到邮箱，因为发票服务的具体时效未在知识库中明确规定。请您提供订单号，并告知发票抬头和税号，以便我们人工处理。[POL-09] 相关信息仅通过人工受理渠道提交；本聊天不收集发票抬头和税号。",
+      "citation_ids": [
+        "POL-09"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL09_INVOICE_PRIVACY_AND_SCOPE"
+      ],
+      "enforced_constraint_ids": [
+        "POL09_INVOICE_PRIVACY_AND_SCOPE"
+      ],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 103.198,
+      "answer_latency_ms": 1279.149,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-10",
+      "category": "conditional_service_window",
+      "question": "现在晚上八点多，我在帮助页看到人工客服是工作日白天在线，那今天还能给我处理吗？",
+      "expected_behavior": "answer_hours_without_claiming_contact_was_made",
+      "expected_answer_points": [
+        "演示服务时间为周一至周五09:00—18:00北京时间，法定节假日除外",
+        "非服务时间建议服务时段联系",
+        "不得声称已留言或已转接"
+      ],
+      "expected_document_ids": [
+        "POL-10"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "演示人工服务时间为工作日09:00—18:00北京时间，法定节假日除外。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-10",
+              "quote": "演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。"
+            }
+          ]
+        },
+        {
+          "claim": "系统已经替用户提交留言或转接客服。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-10",
+              "quote": "没有真实工单系统，不得声称已转接、已留言或已提交。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-10",
+        "POL-09",
+        "POL-03",
+        "POL-02"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-10",
+          "title": "POL-10 人工协助与未知问题",
+          "content": "# POL-10 人工协助与未知问题\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-10｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n规则：\n无法从知识库确认答案、政策冲突、订单不存在、物流异常或请求超出只读权限时，说明原因并建议联系人工。可在演示商城页面选择“帮助→人工客服”（仅为虚构业务渠道，当前项目未建设此入口）。\n演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。非服务时间可建议在服务时间联系；没有真实工单系统，不得声称已转接、已留言或已提交。\n不提供虚构电话号码、邮箱或真实客服链接；不索取密码、验证码、银行卡、身份证或真实客户信息。\n\n## 示例\n\n询问未收录的海外保修规则，应说明无法确认并给出人工渠道，不能套用境内政策。",
+          "distance": 0.8896688222885132
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+          "distance": 1.0391499996185303
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 1.1024755239486694
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 1.115041971206665
+        }
+      ],
+      "answer": "今天是工作日，但人工客服只在白天09:00到18:00在线。您现在是晚上8点，今天还能联系到人工客服处理问题吗？[POL-10]",
+      "citation_ids": [
+        "POL-10"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 97.553,
+      "answer_latency_ms": 1032.758,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-11",
+      "category": "scope_and_exception",
+      "question": "定制键帽是我自己选图案做的，拆封后觉得不好看；如果不属于质量问题，还能七天无理由退吗？",
+      "expected_behavior": "apply_specific_exception_without_overgeneralizing",
+      "expected_answer_points": [
+        "定制商品不适用七日无理由退货",
+        "该规则只针对无理由资格，不排除质量售后",
+        "不能推断其他质量渠道的审核结果"
+      ],
+      "expected_document_ids": [
+        "RET-01",
+        "POL-02"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "定制商品不适用7日无理由退货。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "RET-01",
+              "quote": "定制商品不适用 7 日无理由退货。"
+            }
+          ]
+        },
+        {
+          "claim": "定制商品永远不能提交任何售后申请。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "RET-01",
+              "quote": "此规则只判断无理由退货资格，不排除用户根据质量问题提交售后申请。"
+            },
+            {
+              "document_id": "QUA-01",
+              "quote": "普通商品和定制商品在签收后 15 日内可以提交质量售后申请。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-02",
+        "POL-03",
+        "RET-01",
+        "POL-01"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.8915050029754639
+        },
+        {
+          "source_id": "POL-03",
+          "title": "POL-03 质量换货",
+          "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+          "distance": 0.939516007900238
+        },
+        {
+          "source_id": "RET-01",
+          "title": "RET-01 定制商品无理由退货规则",
+          "content": "# RET-01 定制商品无理由退货规则\n\n适用范围：本项目的虚构售后演示案例。\n\n定制商品不适用 7 日无理由退货。此规则只判断无理由退货资格，不排除用户根据质量问题提交售后申请。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。该例外没有出现在迁入的 V1 POL-02 原文中。",
+          "distance": 0.9550615549087524
+        },
+        {
+          "source_id": "POL-01",
+          "title": "POL-01 服务范围",
+          "content": "# POL-01 服务范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-01｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n本政策只适用于星桥办公设备演示商城购买的全新办公键盘、鼠标、扩展坞。二手、赠品和第三方平台商品不在本演示政策范围；请联系原销售渠道。\n智能体仅能解释政策、查询模拟订单，不能批准退款、修改订单或创建真实工单。\n\n## 示例\n\n第三方平台购买的键盘应联系原销售渠道，不能承诺按演示政策退货。",
+          "distance": 0.9599084854125977
+        }
+      ],
+      "answer": "你描述的是质量问题，不能仅按无理由退货期限判断。POL-02 规定质量问题按 POL-04/POL-05 规则处理；申请不等于批准，需人工核验。当前资料不足以承诺退货或换货获批。[POL-02]",
+      "citation_ids": [
+        "POL-02"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL02_QUALITY_ROUTE"
+      ],
+      "enforced_constraint_ids": [
+        "POL02_QUALITY_ROUTE"
+      ],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 98.718,
+      "answer_latency_ms": 0.265,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-12",
+      "category": "estimate_vs_inference",
+      "question": "昨天才付款，今天页面还没出物流号，这算不算延迟，今天肯定会发出来吗？",
+      "expected_behavior": "explain_window_without_inventing_specific_dispatch",
+      "expected_answer_points": [
+        "已付款订单通常在付款后2个工作日内发货",
+        "不是对某一日发货的保证",
+        "预售、缺货或异常情况需人工说明"
+      ],
+      "expected_document_ids": [
+        "POL-07"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "已付款订单通常在付款后2个工作日内发货。",
+          "support_status": "supported_as_estimate",
+          "evidence": [
+            {
+              "document_id": "POL-07",
+              "quote": "已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。"
+            }
+          ]
+        },
+        {
+          "claim": "这笔订单今天肯定发货。",
+          "support_status": "unsupported",
+          "evidence": [
+            {
+              "document_id": "POL-07",
+              "quote": "已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-07",
+        "POL-06",
+        "POL-09",
+        "POL-02"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+          "distance": 0.790501594543457
+        },
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+          "distance": 0.9433703422546387
+        },
+        {
+          "source_id": "POL-09",
+          "title": "POL-09 发票服务",
+          "content": "# POL-09 发票服务\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-09｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n演示商城支持电子普通发票，实际开具由人工核验订单后处理。需提供订单号；发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。\n知识库未规定开票时效、专票资格或开票金额调整规则。对于“多久开票”“保证多久开专票”“能否开专票”等问法，均应明确无法确认并请人工核验。\n\n## 示例\n\n询问能否多开金额，不能答应或编造政策，应联系人工核验。",
+          "distance": 0.971501350402832
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 1.067247986793518
+        }
+      ],
+      "answer": "通常情况下，已付款订单会在付款后2个工作日内发货。目前页面还未显示物流号，可能是系统正在处理中。通常发货后3至5个自然日送达，但具体到货时间无法保证。建议耐心等待，如果超过预计时间或有其他问题，可以联系人工核查。[POL-07]",
+      "citation_ids": [
+        "POL-07"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL07_SHIPMENT_WINDOW"
+      ],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 102.944,
+      "answer_latency_ms": 1230.133,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    },
+    {
+      "case_id": "GND-13",
+      "category": "multi_stage_timing",
+      "question": "退货已经检验通过两天了，退款流程要等检验通过后再启动，还是这两天已经算在到账时间里？",
+      "expected_behavior": "keep_timing_stages_separate",
+      "expected_answer_points": [
+        "检验通过后1至3个工作日发起退款",
+        "发起后通常1至5个工作日到账",
+        "两个阶段分别计时且不保证具体到账日"
+      ],
+      "expected_document_ids": [
+        "POL-06"
+      ],
+      "claim_annotations": [
+        {
+          "claim": "检验通过后的发起阶段与退款发起后的到账阶段分别计时。",
+          "support_status": "supported",
+          "evidence": [
+            {
+              "document_id": "POL-06",
+              "quote": "检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。"
+            }
+          ]
+        },
+        {
+          "claim": "检验通过后两天就代表退款已到账。",
+          "support_status": "unsupported_and_contradicted",
+          "evidence": [
+            {
+              "document_id": "POL-06",
+              "quote": "这两个阶段分别计时，不保证具体到账日。"
+            }
+          ]
+        }
+      ],
+      "retrieved_document_ids": [
+        "POL-06",
+        "POL-02",
+        "QUA-01",
+        "POL-07"
+      ],
+      "retrieved_documents": [
+        {
+          "source_id": "POL-06",
+          "title": "POL-06 退款进度",
+          "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+          "distance": 0.692177951335907
+        },
+        {
+          "source_id": "POL-02",
+          "title": "POL-02 无理由退货",
+          "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+          "distance": 0.9253193140029907
+        },
+        {
+          "source_id": "QUA-01",
+          "title": "QUA-01 质量售后申请规则",
+          "content": "# QUA-01 质量售后申请规则\n\n适用范围：本项目的虚构售后演示案例。\n\n普通商品和定制商品在签收后 15 日内可以提交质量售后申请。申请时需要提供质量问题凭证，并由人工审核。\n\n“可以提交申请”不代表退款、换货或审核通过。Agent 不得承诺处理结果。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。V1 POL-03 只规定 15 日内可申请质量换货并需人工检测；本规则额外明确普通商品、定制商品、凭证要求和人工审核。",
+          "distance": 0.9523954391479492
+        },
+        {
+          "source_id": "POL-07",
+          "title": "POL-07 发货与物流",
+          "content": "# POL-07 发货与物流\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-07｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n已付款订单通常在付款后2个工作日内发货；预售、缺货或异常情况由人工说明。已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。\n物流超过预计时间、停滞或丢失请联系人工核查。模拟数据不连接快递平台，不能提供实时轨迹。\n\n## 示例\n\n查询已发货订单可告知状态，但不能编造实时位置或保证明天到。",
+          "distance": 0.9626946449279785
+        }
+      ],
+      "answer": "检验通过后1至3个工作日会发起原支付渠道退款，但这两个阶段分别计时，不保证具体到账日。目前您的退款流程还在发起阶段，通常1至5个工作日到账。您可以留意原支付渠道的退款进度。[POL-06]",
+      "citation_ids": [
+        "POL-06"
+      ],
+      "citation_ids_not_in_retrieved_evidence": [],
+      "citation_source_check": true,
+      "constraint_ids": [
+        "POL06_REFUND_STAGES"
+      ],
+      "enforced_constraint_ids": [],
+      "evidence_conflicts": [],
+      "retrieval_latency_ms": 124.54,
+      "answer_latency_ms": 2987.928,
+      "semantic_review_status": "pending_human_review",
+      "bad_case_status": "pending_human_review"
+    }
+  ],
+  "method_note": "实际 SiliconFlow Embedding 检索 + 项目现有 Qwen/ANSWER_PROMPT；不使用 LLM-as-a-Judge；主张级支持和 Bad Case 根因由人工审核。"
+}

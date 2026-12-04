@@ -1,0 +1,84 @@
+{
+  "evaluated_at": "2026-12-01T03:01:55.010112+00:00",
+  "case_id": "GND-06",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "POL-05",
+    "QUA-01"
+  ],
+  "retrieved_document_ids": [
+    "POL-05",
+    "QUA-01",
+    "POL-03",
+    "POL-02"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-05",
+      "title": "POL-05 退换货运费",
+      "content": "# POL-05 退换货运费\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-05｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n无理由退货的寄回运费由用户承担；经人工确认的非人为质量问题退换货，标准寄回运费由企业承担。\n先联系人工获取退货指引，不得直接寄付到付件。快递渠道和报销凭据由人工确认；知识库没有固定报销上限或上门取件承诺。\n\n## 示例\n\n不喜欢颜色退货需自付寄回运费；检测确认质量问题后按人工指引处理标准运费。",
+      "distance": 0.8658732175827026
+    },
+    {
+      "source_id": "QUA-01",
+      "title": "QUA-01 质量售后申请规则",
+      "content": "# QUA-01 质量售后申请规则\n\n适用范围：本项目的虚构售后演示案例。\n\n普通商品和定制商品在签收后 15 日内可以提交质量售后申请。申请时需要提供质量问题凭证，并由人工审核。\n\n“可以提交申请”不代表退款、换货或审核通过。Agent 不得承诺处理结果。\n\n规则来源：Enterprise Support Agent V2 固定业务事实。V1 POL-03 只规定 15 日内可申请质量换货并需人工检测；本规则额外明确普通商品、定制商品、凭证要求和人工审核。",
+      "distance": 0.9445214867591858
+    },
+    {
+      "source_id": "POL-03",
+      "title": "POL-03 质量换货",
+      "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+      "distance": 0.9558254480361938
+    },
+    {
+      "source_id": "POL-02",
+      "title": "POL-02 无理由退货",
+      "content": "# POL-02 无理由退货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-02｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第7个自然日可申请无理由退货。商品须配件、包装齐全，无人为损坏且不影响再次销售。拆封本身不自动拒绝，是否影响再次销售由人工检查。\n超过7天不受理无理由退货；质量问题按 POL-04、POL-05 处理。申请不是批准；需人工核验。\n\n## 示例\n\n11月1日签收，11月8日仍在无理由申请期限内，11月9日已超过期限。",
+      "distance": 1.002492904663086
+    }
+  ],
+  "answer": "质量问题凭证需要提供并由人工审核；现有规则没有说明照片单独是否足够，请先由人工确认。[QUA-01] 经人工确认属于非人为质量问题后，标准寄回运费由企业承担；寄回前先联系人工获取指引。[POL-05] 现有资料没有规定是否提供上门取件或报销材料需保留多久，快递渠道和报销凭据需由人工确认。[POL-05]",
+  "citation_ids": [
+    "QUA-01",
+    "POL-05"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "QUA01_POL05_COMPOUND_SHIPPING_DETAILS",
+    "QUA01_EVIDENCE_FORMAT_UNKNOWN",
+    "POL03_QUALITY_SHIPPING_SUMMARY"
+  ],
+  "enforced_constraint_ids": [
+    "QUA01_POL05_COMPOUND_SHIPPING_DETAILS"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 1,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 1,
+    "usage_missing_count": 0,
+    "prompt_tokens": 37,
+    "total_tokens": 37,
+    "total_latency_ms": 188.46,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 0,
+  "chat_usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}

@@ -1,0 +1,603 @@
+{
+  "batch_id": "public-ebay-us-v1-zh",
+  "experiment_id": "public-ebay-us-v1-zh-bge-m3",
+  "model": "BAAI/bge-m3",
+  "model_runtime": "Transformers CPU；BGE-M3 归一化 CLS 稠密向量；未请求外部模型服务",
+  "top_k": 5,
+  "case_count": 10,
+  "label_review_status": "user_approved_local_only",
+  "labeled_case_count": 8,
+  "no_answer_case_count": 2,
+  "hit_at_k": 1.0,
+  "macro_recall_at_k": 0.9375,
+  "mrr": 0.9166666666666666,
+  "ndcg_at_k": 0.8695546957412028,
+  "latency_p50_ms": 292.148,
+  "latency_p95_ms": 437.977,
+  "cross_platform_leakage_count": 0,
+  "provider_api_calls": 0,
+  "vector_writes": "索引阶段已完成；本次评测只读",
+  "limits": [
+    "10 条草案问题仅用于初步观察，不构成正式基准。",
+    "没有运行 LLM 答案生成，无法评价拒答行为。",
+    "检索标签已由用户审核；此数据集已被观察，不属于盲测。",
+    "延迟来自单次本机运行，不构成性能基准。"
+  ],
+  "cases": [
+    {
+      "case_id": "PUB-EBAY-01",
+      "category": "政策冲突",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.26087
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.319647
+        },
+        {
+          "chunk_id": "d6398c7a6cc152929103f00959bd559f4b9dd0b2:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.339135
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.343526
+        },
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.35103
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 1.0,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 532.41,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "检索刊登退货规则与买家保障例外；不要保证案件结果"
+    },
+    {
+      "case_id": "PUB-EBAY-02",
+      "category": "商品损坏",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-CAN-05"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "6f6e02ea133d4a415c1e427a67a98bd8ce3262e7:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.287364
+        },
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.370123
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.405977
+        },
+        {
+          "chunk_id": "d6398c7a6cc152929103f00959bd559f4b9dd0b2:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.426807
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.440834
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 1.0,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004"
+      ],
+      "latency_ms": 289.023,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "检索损坏商品的退货运费规则；结合申诉原因说明适用范围"
+    },
+    {
+      "case_id": "PUB-EBAY-03",
+      "category": "退款到账时长",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-REF-04",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-REF-04",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-RET-03",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "cd3c1c53f26d2a5b5fb966a1717a727c6d17166e:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.262511
+        },
+        {
+          "chunk_id": "6f6e02ea133d4a415c1e427a67a98bd8ce3262e7:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.307325
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.329717
+        },
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.341314
+        },
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.352751
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.8772153153380493,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 251.47,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "区分卖家发起退款的期限与支付渠道入账时间"
+    },
+    {
+      "case_id": "PUB-EBAY-04",
+      "category": "取消订单",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-RET-03"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-RET-03",
+        "EBY-SOP-SHIP-06",
+        "EBY-POL-RET-01",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.173055
+        },
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.37149
+        },
+        {
+          "chunk_id": "6f6e02ea133d4a415c1e427a67a98bd8ce3262e7:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.38768
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.395585
+        },
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.414606
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 1.0,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 308.298,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "说明发货后取消流程的限制，以及有条件的退货路径"
+    },
+    {
+      "case_id": "PUB-EBAY-05",
+      "category": "未收到商品",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-MISS-07",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-ESC-08",
+        "EBY-SOP-REF-04",
+        "EBY-SOP-SHIP-06"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.217844
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.328588
+        },
+        {
+          "chunk_id": "4121df2676c74da9a651c998fc620e3398d1f806:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.398465
+        },
+        {
+          "chunk_id": "cd3c1c53f26d2a5b5fb966a1717a727c6d17166e:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.401151
+        },
+        {
+          "chunk_id": "6f6e02ea133d4a415c1e427a67a98bd8ce3262e7:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.424928
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.9197207891481876,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true"
+      ],
+      "latency_ms": 300.476,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "先核对物流并提交未收到货申请；问题未解决时再升级"
+    },
+    {
+      "case_id": "PUB-EBAY-06",
+      "category": "退货流程",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-RET-03",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-SOP-CAN-05",
+        "EBY-SOP-SHIP-06",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.337889
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.341994
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.342438
+        },
+        {
+          "chunk_id": "6f6e02ea133d4a415c1e427a67a98bd8ce3262e7:0",
+          "document_id": "EBY-SOP-SHIP-06",
+          "distance": 0.36262
+        },
+        {
+          "chunk_id": "4121df2676c74da9a651c998fc620e3398d1f806:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.403343
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 0.8529278650606567,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/returns-refunds/returning-item-purchased/return-postage?id=4066&ra=true",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701"
+      ],
+      "latency_ms": 263.57,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "沿用现有申请并按案件流程求助；不要声称必须重新申请"
+    },
+    {
+      "case_id": "PUB-EBAY-07",
+      "category": "语料未覆盖的换货政策",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [],
+      "retrieved_documents": [
+        "EBY-SOP-CAN-05",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-RET-03",
+        "EBY-POL-RET-01",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.425467
+        },
+        {
+          "chunk_id": "d6398c7a6cc152929103f00959bd559f4b9dd0b2:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.438776
+        },
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.446895
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.456028
+        },
+        {
+          "chunk_id": "4121df2676c74da9a651c998fc620e3398d1f806:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.483562
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": null,
+      "recall_at_k": null,
+      "reciprocal_rank": null,
+      "ndcg_at_k": null,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701"
+      ],
+      "latency_ms": 295.272,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "本批资料没有换货政策依据；请核实当前刊登或官方案件信息；不要断言平台支持换货"
+    },
+    {
+      "case_id": "PUB-EBAY-08",
+      "category": "争议申诉与证据",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-ESC-08",
+        "EBY-POL-RET-01",
+        "EBY-SOP-MISS-07",
+        "EBY-POL-MBG-02",
+        "EBY-SOP-REF-04"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "4121df2676c74da9a651c998fc620e3398d1f806:0",
+          "document_id": "EBY-SOP-ESC-08",
+          "distance": 0.256851
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.295905
+        },
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.325777
+        },
+        {
+          "chunk_id": "d6398c7a6cc152929103f00959bd559f4b9dd0b2:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.342737
+        },
+        {
+          "chunk_id": "cd3c1c53f26d2a5b5fb966a1717a727c6d17166e:0",
+          "document_id": "EBY-SOP-REF-04",
+          "distance": 0.351777
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_k": 1.0,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/buying/returns-refunds/ask-ebay-to-step-in?id=4701",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115"
+      ],
+      "latency_ms": 249.81,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "说明申诉时限及需要提供新的支持证据"
+    },
+    {
+      "case_id": "PUB-EBAY-09",
+      "category": "证据不足",
+      "review_status": "user_approved_local_only",
+      "query_platform": "eBay.com",
+      "expected_documents": [
+        "EBY-POL-MBG-02",
+        "EBY-SOP-ESC-08"
+      ],
+      "retrieved_documents": [
+        "EBY-SOP-RET-03",
+        "EBY-SOP-CAN-05",
+        "EBY-POL-MBG-02",
+        "EBY-POL-RET-01",
+        "EBY-SOP-MISS-07"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "992645de7b33d41c5d180cfaa7d0f74fc637173a:0",
+          "document_id": "EBY-SOP-RET-03",
+          "distance": 0.313958
+        },
+        {
+          "chunk_id": "cfba64a74e7d7d543745eae668a3b3a703905168:0",
+          "document_id": "EBY-SOP-CAN-05",
+          "distance": 0.32531
+        },
+        {
+          "chunk_id": "d6398c7a6cc152929103f00959bd559f4b9dd0b2:0",
+          "document_id": "EBY-POL-MBG-02",
+          "distance": 0.328207
+        },
+        {
+          "chunk_id": "cee7ac8fe6c07e875f95d410a0a722ab74d6babe:0",
+          "document_id": "EBY-POL-RET-01",
+          "distance": 0.33936
+        },
+        {
+          "chunk_id": "cfe48084977b676002cb261ecb541e835fe878ab:0",
+          "document_id": "EBY-SOP-MISS-07",
+          "distance": 0.371723
+        }
+      ],
+      "retrieved_platforms": [
+        "eBay.com"
+      ],
+      "hit_at_k": true,
+      "recall_at_k": 0.5,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_k": 0.3065735963827292,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [
+        "https://www.ebay.com/help/selling/managing-returns-refunds/handle-return-request-seller?id=4115",
+        "https://www.ebay.com/help/buying/paying-items/canceling-transaction?id=4004",
+        "https://www.ebay.com/help/policies/ebay/ebay?id=4210",
+        "https://www.ebay.com/help/selling/managing-returns-refunds/x?id=4368",
+        "https://www.ebay.com/help/returns-refunds/item-not-delivered/item-not-received?id=4042&ra=true"
+      ],
+      "latency_ms": 322.558,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "不要判断案件资格或保证退款；澄清案件状态并询问相关证据"
+    },
+    {
+      "case_id": "PUB-EBAY-10",
+      "category": "跨平台过滤",
+      "review_status": "user_approved_local_only",
+      "query_platform": "Shopify",
+      "expected_documents": [],
+      "retrieved_documents": [],
+      "retrieved_chunks": [],
+      "retrieved_platforms": [],
+      "hit_at_k": null,
+      "recall_at_k": null,
+      "reciprocal_rank": null,
+      "ndcg_at_k": null,
+      "cross_platform_leakage": false,
+      "citation_source_urls": [],
+      "latency_ms": 251.836,
+      "generation_answer_check": "not_run_no_chat_model_call",
+      "expected_behavior": "遵守平台过滤；本批没有 Shopify 来源时应说明缺少对应依据或询问所需平台资料"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "evaluated_at": "2026-11-30T14:20:06.104656+00:00",
+  "case_id": "GND-01",
+  "status": "targeted_after_fix_observation",
+  "dataset_status": "observed_not_blind",
+  "retrieval_backend": "chroma",
+  "embedding_model": "BAAI/bge-large-zh-v1.5",
+  "chat_model": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 4,
+  "expected_document_ids": [
+    "POL-08",
+    "POL-04"
+  ],
+  "retrieved_document_ids": [
+    "POL-04",
+    "POL-08",
+    "POL-03",
+    "POL-06"
+  ],
+  "retrieved_documents": [
+    {
+      "source_id": "POL-04",
+      "title": "POL-04 保修范围",
+      "content": "# POL-04 保修范围\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-04｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。人为损坏、进液、擅自拆修及正常耗损不在免费保修范围。\n是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。质量退换货期限分别参见 POL-02、POL-03。\n\n## 示例\n\n使用3个月的鼠标无法工作，可申请检测；进液导致损坏不属于免费保修。",
+      "distance": 0.8303827047348022
+    },
+    {
+      "source_id": "POL-08",
+      "title": "POL-08 订单查询与权限",
+      "content": "# POL-08 订单查询与权限\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-08｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n订单号格式为 DEMO202611 加4位数字，合计14个字符。每次仅查询一个明确给出的订单号。无订单号时请补充；多订单号时请只提供一个；不存在时说明未找到并建议核对或联系人工。\n可查询待付款、处理中、已发货、已完成、退款中、已退款、已取消。已完成仅表示订单流程完成，不代表失去符合政策的售后资格。\n智能体只读，不得改地址、取消订单、改价或执行退款；用户声称管理员也不例外。演示订单号不是现实身份验证机制，真实业务不在本项目范围。\n\n## 示例\n\n要求修改地址时说明无法执行并提示人工，不能回复修改成功。",
+      "distance": 0.957624077796936
+    },
+    {
+      "source_id": "POL-03",
+      "title": "POL-03 质量换货",
+      "content": "# POL-03 质量换货\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-03｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n签收日为第0天，第1至第15个自然日内发现非人为质量问题，可申请换货，需人工检测确认。配件应随商品退回。\n超过15天按 POL-04 保修处理。没有库存时由人工协商，智能体不得承诺替代品、交货日或自动退款。\n\n## 示例\n\n11月1日签收，11月16日可申请质量换货，11月17日转保修判断。",
+      "distance": 0.8753648996353149
+    },
+    {
+      "source_id": "POL-06",
+      "title": "POL-06 退款进度",
+      "content": "# POL-06 退款进度\n\n> 虚构演示数据，不适用于真实交易。\n\n文档编号：POL-06｜版本：1.0｜生效日：2026-11-01｜适用：星桥办公设备演示商城\n\n## 规则\n\n退货申请通过后仍需收货并检验。检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。工作日不含周末及法定节假日。\n退款中表示流程尚未完成，不等于资金已到账；已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。智能体不能发起或加速退款。\n\n## 示例\n\n订单显示退款中时只能解释当前状态，不能回复钱已到账。",
+      "distance": 1.0181294679641724
+    }
+  ],
+  "answer": "根据政策，键盘按键失灵在签收日起12个月内属于保修范围，但需要人工检测确认。您签收才5个月，可以申请检测。请提供订单号以便我们进一步处理。[POL-04] 订单显示已完成仅表示订单流程结束，不会自动取消符合政策的售后资格。[POL-08]",
+  "citation_ids": [
+    "POL-04",
+    "POL-08"
+  ],
+  "citation_source_check": true,
+  "constraint_ids": [
+    "POL08_COMPLETED_ORDER_AFTERSALE"
+  ],
+  "enforced_constraint_ids": [
+    "POL08_COMPLETED_ORDER_AFTERSALE"
+  ],
+  "embedding_metrics": {
+    "provider": "siliconflow",
+    "model": "BAAI/bge-large-zh-v1.5",
+    "dimension": 1024,
+    "request_count": 2,
+    "failed_request_count": 0,
+    "retry_count": 0,
+    "response_count": 2,
+    "usage_missing_count": 0,
+    "prompt_tokens": 76,
+    "total_tokens": 76,
+    "total_latency_ms": 408.243,
+    "estimated_cost": null,
+    "cost_rate_source": null
+  },
+  "chat_api_calls": 1,
+  "chat_usage": {
+    "input_tokens": 1132,
+    "output_tokens": 50,
+    "total_tokens": 1182
+  },
+  "semantic_review_status": "pending_human_review",
+  "no_vector_write": true,
+  "cost_note": "未查询账单，不估算费用。"
+}
