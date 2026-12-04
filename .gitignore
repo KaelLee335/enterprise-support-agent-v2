@@ -4,12 +4,17 @@ node_modules/
 .pytest-tmp/
 .pytest-tmp-v21/
 .pytest-tmp-v*/
+.pytest-tmp-*/
+/.phase1_autogen.db
+/*.db.bak-*
 __pycache__/
 .pytest_cache/
 *.py[cod]
 .env
 data/*.db
 data/*.sqlite*
+data/*.db.bak-*
+data/*.dump
 data/vector_store/
 logs/
 frontend/dev_server.log
@@ -18,3 +23,6 @@ dist/
 *.egg-info/
 .coverage
 htmlcov/
+
+# agent handoff state
+NEXT_ACTION.md
