@@ -25,6 +25,9 @@ class ChatResponse(BaseModel):
     platform_order: dict[str, Any] | None = None
     platform_logistics: dict[str, Any] | None = None
     aftersale_eligibility: dict[str, Any] | None = None
+    # Window arithmetic the answer was built on, so callers can check the conclusion
+    # instead of inferring it from the prose.
+    aftersale_assessment: dict[str, Any] | None = None
     evidence: list[EvidenceResponse] = Field(default_factory=list)
     citations: list[str] = Field(default_factory=list)
     citations_valid: bool | None = None

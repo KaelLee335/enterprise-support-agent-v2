@@ -4,6 +4,12 @@ import re
 
 
 QUALITY_TOPIC_PATTERN = re.compile(r"质量|故障|坏了|损坏|失灵|瑕疵")
+# "没有质量问题" is a denial, not a complaint. Without this, a plain 7-day-return question
+# retrieves the quality policy, and the answer talks about evidence the customer never asked
+# about (measured 2026-12-04 on ORDINARY-RETURN-01).
+QUALITY_NEGATION_PATTERN = re.compile(
+    r"(?:没有|无|不存在|不是|并非|不属于|不算)[^，。,.；;]{0,3}质量(?:问题|故障)?"
+)
 NO_REASON_TOPIC_PATTERN = re.compile(r"无理由|七天|7天|七日|不喜欢|尺码|不合适")
 
 
@@ -39,9 +45,20 @@ def build_policy_retrieval_queries(question: str) -> list[str]:
     so the answer cited the overview policy instead of the two rules that apply.
     One short facet per topic keeps each rule in its own top-k before ranking.
     """
+    denied_quality = QUALITY_NEGATION_PATTERN.search(question)
     completed_order = bool(re.search(r"已完成|标成完成|标为完成|完成状态|订单完成", question))
     aftersale_intent = bool(re.search(r"售后|保修|退货|退款|换货|申请", question))
     facets = [question]
+    if denied_quality and aftersale_intent:
+        # Retrieve on the question with the denial removed, plus an explicit no-reason facet,
+        # so the quality policy does not outrank the return policy.
+        facets = [
+            re.sub(r"[，,]{2,}", "，", QUALITY_NEGATION_PATTERN.sub("", question)).strip("，, "),
+            "七天无理由退货 签收时间 商品完好 是否适用",
+        ]
+        if completed_order:
+            facets.append("已完成仅表示订单流程完成，不代表失去符合政策的售后资格。")
+        return facets
     if completed_order and aftersale_intent:
         facets.append("已完成仅表示订单流程完成，不代表失去符合政策的售后资格。")
     if QUALITY_TOPIC_PATTERN.search(question) and NO_REASON_TOPIC_PATTERN.search(question):

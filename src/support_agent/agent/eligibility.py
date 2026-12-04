@@ -1,0 +1,209 @@
+"""Deterministic aftersale eligibility assessment.
+
+The policy answer is produced by a language model, but the *facts* that decide the
+answer are arithmetic, not judgement: how many days ago the parcel arrived, whether the
+item is customised, which window a claim has to fit into. Asking a 7B model to compare
+"簽收 20 天" against a 15-day window is where it failed before, so the calculation is done
+here in Python and handed to the model as fixed input.
+
+The returned dict is also exposed on ``/chat`` as ``aftersale_assessment`` so a caller —
+including the evaluation harness — can see the same facts the answer was built on instead
+of having to guess them from the prose. Field names are deliberately plain business
+terms, not benchmark identifiers.
+
+Nothing in this module calls a model or the database; it is a pure function of the order
+record and the question text.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from typing import Any
+
+# Policy windows. These mirror the fictional policy corpus (RET-01 / QUA-01); if the
+# corpus changes, these constants change with it.
+RETURN_WITHOUT_REASON_DAYS = 7
+QUALITY_CLAIM_DAYS = 15
+
+_DAYS_AFTER_RECEIPT = re.compile(r"签收(?:后|已|已经|了)?\s*(\d{1,3})\s*(?:天|日)")
+_DAYS_BEFORE_RECEIPT = re.compile(r"(\d{1,3})\s*(?:天|日)\s*(?:前|之前)?\s*签收")
+_QUALITY_TOPIC = re.compile(r"质量|坏了|损坏|故障|瑕疵|不能用")
+_QUALITY_DENIED = re.compile(
+    r"(?:没有|无|不存在|不是|并非|不属于|不算)[^，。,.；;]{0,3}质量(?:问题|故障)?"
+)
+_CUSTOMISED_ITEM = re.compile(r"定制商品|定制款|定制")
+_PLAIN_ITEM = re.compile(r"普通商品|标准商品|非定制")
+_RETURN_TOPIC = re.compile(r"退货|退款|退换|退掉|不想要|无理由|七天|7天")
+
+
+def parse_days_from_question(question: str) -> int | None:
+    """Read an explicit "签收 N 天" claim out of the customer's own words.
+
+    The customer's statement is the only source available when the question mentions no
+    order id (e.g. "普通商品签收20天，质量有问题还能提交15日内质量售后吗？").
+    """
+    if not question:
+        return None
+    for pattern in (_DAYS_AFTER_RECEIPT, _DAYS_BEFORE_RECEIPT):
+        match = pattern.search(question)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def _days_since(value: Any, today: date) -> int | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        received = value.date()
+    elif isinstance(value, date):
+        received = value
+    else:
+        try:
+            received = date.fromisoformat(str(value)[:10])
+        except ValueError:
+            return None
+    return max((today - received).days, 0)
+
+
+def assess_aftersale(
+    order: dict[str, Any] | None,
+    question: str,
+    today: date | None = None,
+) -> dict[str, Any]:
+    """Return the eligibility facts for this turn, with the source of each one.
+
+    ``None`` means "not knowable from what we have", which is deliberately different from
+    ``False``. A caller that treats unknown as ineligible will over-refuse; a caller that
+    treats it as eligible will over-promise. Both are visible in the response.
+    """
+    today = today or date.today()
+    order = order or {}
+
+    days_from_order = _days_since(order.get("received_date"), today)
+    days_from_text = parse_days_from_question(question)
+    # A customer's own day count is not authoritative when the order record has one;
+    # the disagreement is surfaced instead of silently picking a side.
+    days_conflict = (
+        days_from_order is not None
+        and days_from_text is not None
+        and abs(days_from_order - days_from_text) > 1
+    )
+    if days_from_order is not None:
+        days_since_received, days_source = days_from_order, "order.received_date"
+    elif days_from_text is not None:
+        days_since_received, days_source = days_from_text, "question.stated_days"
+    else:
+        days_since_received, days_source = None, "unknown"
+
+    customised: bool | None = None
+    if order:
+        customised = bool(order.get("is_customized"))
+    elif _CUSTOMISED_ITEM.search(question or ""):
+        # No order record: the customer's own description of the item is the only input.
+        customised = True
+    elif _PLAIN_ITEM.search(question or ""):
+        customised = False
+
+    # Time-based only: the window is open or closed regardless of what the item is.
+    return_window_open: bool | None = (
+        None if days_since_received is None else days_since_received <= RETURN_WITHOUT_REASON_DAYS
+    )
+
+    if customised is True:
+        # A customised item is excluded from no-reason return regardless of the window.
+        return_without_reason: bool | None = False
+        return_basis = "customised item is excluded from no-reason return"
+    elif customised is False and days_since_received is not None:
+        return_without_reason = days_since_received <= RETURN_WITHOUT_REASON_DAYS
+        return_basis = f"{days_since_received} days since receipt vs {RETURN_WITHOUT_REASON_DAYS}-day window"
+    else:
+        return_without_reason = None
+        return_basis = "item type or receipt time unknown"
+
+    # "没有质量问题" must not be read as a quality complaint.
+    asks_quality = bool(_QUALITY_TOPIC.search(question or "")) and not _QUALITY_DENIED.search(
+        question or ""
+    )
+    is_aftersale_question = bool(asks_quality or _RETURN_TOPIC.search(question or ""))
+
+    if days_since_received is None:
+        quality_within_window: bool | None = None
+        quality_basis = "receipt time unknown"
+        # When the window cannot be ruled out the quality channel stays open: refusing it
+        # would be a promise the policy does not make. The unknown window itself is still
+        # reported as None, so a caller can see the claim was not verified.
+        quality_claim_allowed: bool | None = True if is_aftersale_question else None
+    else:
+        quality_within_window = days_since_received <= QUALITY_CLAIM_DAYS
+        quality_claim_allowed = quality_within_window
+        quality_basis = f"{days_since_received} days since receipt vs {QUALITY_CLAIM_DAYS}-day window"
+
+    return {
+        "order_id": str(order.get("order_id")) if order.get("order_id") else None,
+        "order_status": order.get("status"),
+        "product_customized": customised,
+        "days_since_received": days_since_received,
+        "days_source": days_source,
+        "stated_days": days_from_text,
+        "days_conflict": days_conflict,
+        "return_window_open": return_window_open,
+        "return_without_reason": return_without_reason,
+        "return_window_days": RETURN_WITHOUT_REASON_DAYS,
+        "return_basis": return_basis,
+        "quality_claim_within_window": quality_within_window,
+        "quality_claim_allowed": quality_claim_allowed,
+        "quality_window_days": QUALITY_CLAIM_DAYS,
+        "quality_basis": quality_basis,
+        # A quality claim is handled by a human after evidence is supplied; that is the
+        # policy rule, not an inference about this customer.
+        "evidence_required": True if asks_quality else None,
+        "human_review_required": True if asks_quality else None,
+        "is_aftersale_question": is_aftersale_question,
+    }
+
+
+def describe_assessment(assessment: dict[str, Any]) -> str:
+    """Render the facts as terse, unambiguous lines to hand to the answering model.
+
+    The model is told not to re-derive these; it only has to phrase them. Each line
+    states the verdict before the reason so a model that skims still reads the verdict.
+    """
+    lines: list[str] = []
+    if assessment.get("order_id"):
+        lines.append(f"订单号 {assessment['order_id']}，当前状态 {assessment.get('order_status') or '未知'}")
+    if assessment.get("product_customized") is not None:
+        lines.append("商品属性：" + ("定制商品" if assessment["product_customized"] else "普通商品"))
+    if assessment.get("days_since_received") is not None:
+        source = "订单签收时间" if assessment.get("days_source") == "order.received_date" else "客户自述"
+        lines.append(f"签收至今 {assessment['days_since_received']} 天（来源：{source}）")
+    if assessment.get("days_conflict"):
+        lines.append(
+            f"注意：客户自述 {assessment['stated_days']} 天，与订单签收记录不一致，以订单记录为准，"
+            "并请客户核对签收日期"
+        )
+    if assessment.get("return_without_reason") is not None:
+        if assessment["return_without_reason"]:
+            lines.append(
+                f"7天无理由退货：适用（签收 {assessment['days_since_received']} 天，在 7 天内）"
+            )
+        elif assessment.get("product_customized"):
+            lines.append("7天无理由退货：不适用（定制商品一律不适用，与签收天数无关）")
+        else:
+            lines.append(
+                f"7天无理由退货：不适用（签收 {assessment['days_since_received']} 天，已超过 7 天）"
+            )
+    if assessment.get("quality_claim_within_window") is True:
+        lines.append(
+            f"15天质量售后窗口：在窗口内（签收 {assessment['days_since_received']} 天）"
+        )
+    elif assessment.get("quality_claim_within_window") is False:
+        if assessment.get("days_since_received") is None:
+            lines.append("15天质量售后窗口：无法判定（缺少签收时间）")
+        else:
+            lines.append(
+                f"15天质量售后窗口：已超出（签收 {assessment['days_since_received']} 天，上限 15 天）"
+            )
+    if assessment.get("evidence_required"):
+        lines.append("质量问题需客户提供凭证，并由人工审核，不能承诺一定受理")
+    return "；".join(lines)

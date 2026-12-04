@@ -12,6 +12,7 @@ from support_agent.integrations.errors import IntegrationError, IntegrationNotFo
 from support_agent.integrations.factory import create_mock_shop_adapter
 from support_agent.integrations.tools import build_mockshop_tools
 from support_agent.auth import DemoIdentity
+from support_agent.agent.eligibility import assess_aftersale, describe_assessment
 from support_agent.rag.answer import create_siliconflow_chat_model, generate_answer_from_evidence
 from support_agent.rag.retrieval import (
     RetrievedPolicy,
@@ -420,8 +421,29 @@ def clarify_request(state: dict[str, Any]) -> dict[str, Any]:
     return {"answer": answer, "order": None, "error": None}
 
 
+def _last_order_from_conversation(state: dict[str, Any]) -> dict[str, Any] | None:
+    """Reuse the order a previous turn already resolved.
+
+    A follow-up like "质量问题和无理由退货分别怎么处理？" names no order id, but it is
+    the same conversation, so the order established in turn one is still the subject.
+    Without this, the second turn would compute eligibility with no order at all.
+    """
+    for entry in reversed(state.get("conversation") or []):
+        if not isinstance(entry, dict):
+            continue
+        data = entry.get("data") or {}
+        order = data.get("order") or data.get("platform_order")
+        if isinstance(order, dict) and order.get("order_id"):
+            return order
+    return None
+
+
 def retrieve_policy(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
+    # Eligibility windows are arithmetic; compute them before generation so the answer
+    # node phrases fixed facts instead of re-deriving day counts from prose.
+    order = state.get("order") or _last_order_from_conversation(state)
+    assessment = assess_aftersale(order, state.get("question", ""))
     try:
         embeddings = create_siliconflow_embeddings(settings)
         store = open_configured_policy_store(settings=settings, embeddings=embeddings)
@@ -431,9 +453,15 @@ def retrieve_policy(state: dict[str, Any]) -> dict[str, Any]:
         )
     except Exception as exc:
         logger.exception("Policy retrieval failed")
-        return {"evidence": [], "answer": "政策检索暂时不可用，无法确认。", "error": type(exc).__name__}
+        return {
+            "evidence": [],
+            "aftersale_assessment": assessment,
+            "answer": "政策检索暂时不可用，无法确认。",
+            "error": type(exc).__name__,
+        }
     result = {
         "evidence": [item.__dict__ for item in evidence],
+        "aftersale_assessment": assessment,
         "error": None,
     }
     logger.info("Policies retrieved", extra={"event": "rag_retrieval", "trace_id": state.get("trace_id"), "tenant_id": state.get("tenant_id"), "source_count": len(evidence)})
@@ -449,15 +477,35 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             "citations_valid": False,
         }
     question = state["question"]
-    if state.get("order_context"):
+    assessment = state.get("aftersale_assessment") or assess_aftersale(
+        state.get("order"), question
+    )
+    fact_lines: list[str] = []
+    if assessment.get("is_aftersale_question"):
+        # Windows are arithmetic, so they are computed here rather than left to the model:
+        # comparing "signed for 20 days" against a 15-day window gave a wrong answer.
+        # These go in `supporting_facts`, NOT appended to the question: constraint matching
+        # reads the question, and a fact line containing "凭证" hijacked the reply into the
+        # canned QUA01 evidence-format answer.
+        fact_lines.append(
+            "售后资格判定（已由系统计算，必须原样采用，不得自行推算日期）："
+            f"{describe_assessment(assessment)}"
+        )
+        fact_lines.append(
+            "答复必须与上述判定一致：不得声称已关闭的窗口仍然开放，也不得建议客户按已超期的流程提交。"
+        )
+    elif state.get("order_context"):
         # The order facts come from the order system, not from the model. Passing them in
         # explicitly keeps "is this order customised" out of the model's imagination.
-        question = f"{question}\n\n已知订单事实（来自订单系统，不得改写或推测）：{state['order_context']}"
+        fact_lines.append(
+            f"已知订单事实（来自订单系统，不得改写或推测）：{state['order_context']}"
+        )
     try:
         result = generate_answer_from_evidence(
             question,
             evidence=evidence,
             chat_model=create_siliconflow_chat_model(),
+            supporting_facts="\n".join(fact_lines),
         )
     except Exception as exc:
         logger.exception("Policy answer generation failed")

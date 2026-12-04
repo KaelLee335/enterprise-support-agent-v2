@@ -27,6 +27,9 @@ class SupportState(TypedDict, total=False):
     platform_order: dict[str, Any] | None
     platform_logistics: dict[str, Any] | None
     aftersale_eligibility: dict[str, Any] | None
+    # Deterministic window arithmetic (days since receipt, customised item, 7/15-day
+    # windows) computed in Python and surfaced on /chat as `aftersale_assessment`.
+    aftersale_assessment: dict[str, Any] | None
     evidence: list[dict[str, Any]]
     answer: str
     citations: list[str]

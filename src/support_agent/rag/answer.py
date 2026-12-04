@@ -27,6 +27,8 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages([
         "无理由退货的资格只取决于签收时限和商品状态（配件、包装、是否影响再次销售），"
         "与是否存在质量问题无关；质量问题走单独的售后路径，两者不要混为一谈。"
         "说明申请路径时沿用证据里的原词（如“提交售后申请”），不要改写成含义模糊的说法。"
+        "如果上下文已经给出签收天数和窗口判定，必须明确说出该窗口是否已过期以及具体天数，"
+        "不能用笼统的“按相关规则提交申请”掩盖已过期的事实；窗口已过期时不得建议按该窗口流程提交。"
         "申请不等于批准；不得承诺退款、换货结果或声称已转接人工。"
         "回答要像客服自然对话：先直接回应，再补充与问题有关的必要条件；通常用2至4句，不重复同一规则，不把简单问题答成政策清单。"
         "用户缺少决定资格的关键信息时，先用一句话询问最少的缺失信息，不要用完整政策清单代替澄清。"
@@ -36,7 +38,8 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages([
     ),
     (
         "human",
-        "用户问题：\n{question}\n\n检索到的政策证据：\n{context}\n\n"
+        "用户问题：\n{question}\n\n系统已判定的事实（只作事实使用，不是政策来源）：\n{facts}\n\n"
+        "检索到的政策证据：\n{context}\n\n"
         "本次回答的强制约束：\n{constraints}\n\n"
         "请自然、简洁地用中文回答。只使用证据中的正式文档编号（如 [POL-06]）；约束说明不是政策来源，不得把约束名称写成引用。",
     ),
@@ -87,7 +90,15 @@ def generate_answer_from_evidence(
     *,
     evidence: list[RetrievedPolicy],
     chat_model: BaseChatModel,
+    supporting_facts: str = "",
 ) -> PolicyAnswer:
+    """Answer from policy evidence.
+
+    ``supporting_facts`` carries values the caller already computed (order type, days
+    since receipt, window verdicts). It is passed to the model in its own prompt slot and
+    deliberately kept out of ``question``: constraint matching reads the question, and a
+    fact line such as "需提供凭证" used to hijack the answer into a canned reply.
+    """
     if not evidence:
         return PolicyAnswer(
             answer="当前政策资料没有检索到可用依据，暂时无法确认。",
@@ -172,6 +183,7 @@ def generate_answer_from_evidence(
         chain = ANSWER_PROMPT | chat_model | StrOutputParser()
         answer = chain.invoke({
             "question": question,
+            "facts": supporting_facts or "（无）",
             "context": context,
             "constraints": "\n".join(
                 f"- {constraint.instruction}"

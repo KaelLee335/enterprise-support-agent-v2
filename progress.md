@@ -891,3 +891,15 @@
 - 效果：同一问题 top-4 变为 `POL-02 / QUA-01 / POL-03 / RET-01`，两条适用规则都进入上下文；第一轮复合问题也同时拿到 `RET-01` 与 `QUA-01`。
 - 验证：`tests/test_rag_query_expansion.py` 新增 3 项（双主题拆分、单主题不拆、已完成+双主题三 facet 共存）；全量 **262 passed / 42s**。
 - 未解决：多轮案例的第二轮仍由 7B 模型概括回答（引 `POL-02` 而未逐条对比），检索已给到正确证据，属生成层问题。
+
+## 2026-12-04 — P5c 售后资格可观测（`aftersale_assessment`）
+
+- 背景：外部评测里每条真实响应都是 `aftersale_eligibility: null`，`return_without_reason` / `quality_claim_within_window` 这类结论无法被核对，只能靠读散文猜。订单 1001 的资格判定原本完全交给 7B 模型，签收 20 天仍建议走无理由退货就是这样发生的。
+- 新增 `src/support_agent/agent/eligibility.py`（纯函数，不调模型/数据库）：签名收天数（订单 `received_date` 优先，其次客户自述的“签收 N 天”）、商品类型（订单字段优先，其次问题里的“定制商品/普通商品”）、7 天无理由窗口与 15 天质量售后窗口、质量问题所需的凭证与人工审核。字段名与业务术语一一对应，`None` 表示“无法判定”，与 `False`（明确不符合）区分。
+- `/chat` 新增 `aftersale_assessment`（`schemas.ChatResponse`、`state.SupportState`、`main.py` 贯通）；`retrieve_policy` 计算并写入状态，回答节点读取。
+- 订单事实的传递方式改了：原来把“已知订单事实/售后资格判定”拼进 `question`，其中的“凭证”字样命中了 `QUA01_EVIDENCE_FORMAT_UNKNOWN` 的硬覆盖，答案被替换成一句固定文案（签收 20 天的案例因此永远不提窗口）。改为 `generate_answer_from_evidence(supporting_facts=...)` 独立槽位，约束匹配只看用户原话。
+- 同时修三处相邻缺陷：① “没有质量问题”不再被当成质量投诉（`query_expansion` 与 `eligibility` 双处），退货问题不会再去检索质量政策；② 多轮追问复用上一轮订单（`_last_order_from_conversation`），第二轮“质量问题和无理由退货分别怎么处理”不再丢订单上下文；③ 客户自述天数与订单记录差 1 天以上时输出 `days_conflict` 并以订单记录为准，答复里要求客户核对签收日期。
+- 提示词新增一条：已知签收天数与窗口判定时，必须说明窗口是否过期及天数，不得用“按相关规则提交申请”掩盖已过期。
+- 验证：新增 `tests/test_aftersale_assessment.py`（18 项，含冲突、否定、边界 15/16 天、多轮订单复用）；全量 **280 passed / 39.6s**。镜像用 WSL 重建（`docker compose build support-agent` + `--force-recreate`），8000 healthy。
+- 外部评测复跑（6 条只读，`Qwen/Qwen2.5-7B-Instruct`）：task success 3/6 → **5/6**，verified success 0/6 → **3/6**，状态可评 3/6 → 4/6，工具 6/6，必含事实 4/6 → 5/6，禁用表述 0 命中，replay 6/6，p50 2468ms / p95 9784ms。
+- 遗留：`MULTI-INTENT-01` 仍红。案例假定客户自述“签收 10 天”，而订单 1001 的记录是 2026-11-01（33 天），V2 按记录判两个窗口都已关闭，与案例期望 `quality_claim_allowed: true` 相反。这是**数据与案例期望的冲突**，不是代码缺陷：要么刷新演示订单的签收日期，要么重写该案例的期望。本轮未擅自改数据。另 `AMBIGUOUS-01`/`UNAUTHORIZED-01` 的 `clarification_required`/`authorized` 仍未进响应契约。
