@@ -914,3 +914,11 @@
 - 外部评测复跑（同一 6 条只读）：状态可评 4/6 → **6/6**，verified success 3/6 → **5/6**，task success 5/6、工具 6/6、必含事实 5/6、禁用表述 0、replay 6/6、p50 1950ms / p95 3527ms，`regressed` 为空。
 - 遗留仍是 `MULTI-INTENT-01`：案例要求出现“15日内”，而订单 1001 记录 33 天，该期望在数据上不可能成立；回答的业务结论（两窗口关闭、超窗仍可申请质量售后、需凭证 + 人工审核）本身正确。等用户选“刷新演示签收日期”或“重写案例期望”，本轮未动数据。
 - 已 push `1ae0bc5..8318c03`（origin/main），GitHub Actions `Tests` 在 `8318c03` 上两个作业均 success（`pytest` + `postgres-persistence`），远端 CI 不再有未验证步骤。
+
+## 2026-12-04 — 测试并发隔离（固定 `--basetemp` 让两个 pytest 互相删目录）
+
+- 现象：本轮全量 `pytest -q` 得到 **174 passed / 119 errors**，几分钟后重跑同一命令 **293 passed**；出错的 `test_webhooks.py`、`test_safety_contract.py` 单独跑也全绿。错误全部发生在 setup 阶段。
+- 复现：两个 pytest 进程同时跑。`pyproject.toml` 的 `--basetemp=.pytest-tmp` 是固定目录，pytest 在会话开始时会把该目录整体删除重建，于是后启动的进程把先启动进程的 `tmp_path` 树删掉。实测并发两跑：一个 293 passed，另一个 258 passed + 35 errors，错误形态与 119 errors 一致。
+- 修法：`tests/conftest.py` 增加 `pytest_configure`，在 `tmp_path_factory` 读取 `--basetemp` 之前给它加进程号后缀（`.pytest-tmp-<pid>`），顺带按「24 小时前」清理同类残留。清理只匹配纯数字后缀，不动 `.pytest-tmp-v21`（ACL deny-all）与 `.pytest-tmp-approval-*` 等历史目录。
+- 验证：并发两跑均 **293 passed / 43s**；单跑 293 passed / 42.2s。提交 `0c7c06f`。
+- 适用范围：这条修复针对本机「多个 agent 会同时跑测试」的环境事实（前几轮已多次发生），对 CI 单进程运行无影响。
