@@ -37,6 +37,12 @@ services:
       - "8000:8000"
     environment:
       DATABASE_PATH: /app/data/support_agent.db
+      # .env carries the developer's host-side PostgreSQL settings
+      # (127.0.0.1:5433). Inside the container that address is unreachable and
+      # made the service crash-loop on startup, so the Compose demo is pinned
+      # to the self-contained SQLite store on the mounted data volume.
+      V25_ORDER_STORAGE_BACKEND: sqlite
+      DATABASE_URL: ""
       LOG_LEVEL: INFO
       LOGISTICS_API_BASE_URL: http://mock-logistics:8091
       MOCK_LOGISTICS_API_KEY: ${MOCK_LOGISTICS_API_KEY:-demo-logistics-local-key}

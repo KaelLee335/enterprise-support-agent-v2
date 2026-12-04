@@ -22,6 +22,7 @@ RUN uv sync --frozen --no-dev
 
 COPY data/seed ./data/seed
 COPY data/policies ./data/policies
+COPY reports/phase3/phase3_9_public_rag_evaluation.json ./reports/phase3/phase3_9_public_rag_evaluation.json
 RUN mkdir -p /app/data
 
 EXPOSE 8000

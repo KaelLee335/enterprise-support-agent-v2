@@ -9,8 +9,12 @@ on:
       - "data/policies/**"
       - "data/seed/**"
       - "data/evaluation/**"
+      - "data/**"
+      - "reports/**"
       - "frontend/**"
       - "scripts/**"
+      - "migrations/**"
+      - "alembic.ini"
       - "docs/**"
       - "README.md"
       - "ARCHITECTURE.md"
@@ -19,6 +23,7 @@ on:
       - "findings.md"
       - "progress.md"
       - "Dockerfile"
+      - ".dockerignore"
       - "compose.yaml"
       - "pyproject.toml"
       - "uv.lock"
@@ -31,8 +36,12 @@ on:
       - "data/policies/**"
       - "data/seed/**"
       - "data/evaluation/**"
+      - "data/**"
+      - "reports/**"
       - "frontend/**"
       - "scripts/**"
+      - "migrations/**"
+      - "alembic.ini"
       - "docs/**"
       - "README.md"
       - "ARCHITECTURE.md"
@@ -41,6 +50,7 @@ on:
       - "findings.md"
       - "progress.md"
       - "Dockerfile"
+      - ".dockerignore"
       - "compose.yaml"
       - "pyproject.toml"
       - "uv.lock"
@@ -52,6 +62,56 @@ permissions:
   contents: read
 
 jobs:
+  postgres-persistence:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: esa25
+          POSTGRES_PASSWORD: esa25_dev
+          POSTGRES_DB: esa25
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U esa25 -d esa25"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://esa25:esa25_dev@127.0.0.1:5433/esa25
+      ALEMBIC_DATABASE_URL: postgresql+psycopg://esa25:esa25_dev@127.0.0.1:5433/esa25
+      V25_ORDER_STORAGE_BACKEND: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install uv==0.11.11
+      - name: Install locked project and test dependencies
+        run: uv sync --locked --extra dev
+      - name: Apply initial migration
+        run: uv run --locked alembic upgrade head
+      - name: Check migration matches SQLAlchemy models
+        run: uv run --locked alembic check
+      - name: Seed fictional demo fixtures twice
+        run: |
+          uv run --locked python scripts/seed_v25_demo.py
+          uv run --locked python scripts/seed_v25_demo.py
+      - name: Verify PostgreSQL tenant-scoped repository
+        run: uv run --locked python scripts/verify_v25_postgres.py
+      - name: Verify existing FastAPI order endpoint against PostgreSQL
+        run: uv run --locked python scripts/verify_v25_api.py
+      - name: Verify PostgreSQL-backed business API routes
+        run: uv run --locked python scripts/verify_v25_postgres_api_routes.py
+      - name: Install PostgreSQL client utilities
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify isolated PostgreSQL migration and backup recovery
+        run: uv run --locked python scripts/verify_v25_pg_migration_recovery.py
+
   pytest:
     runs-on: ubuntu-latest
     steps:
