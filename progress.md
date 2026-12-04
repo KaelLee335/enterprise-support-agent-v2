@@ -869,3 +869,6 @@
 - 修法：脚本改为断言重复同一决策返回 200 且 `answer` 与首次一致，并新增「相反决策必须 409」的断言，避免把幂等性放宽成「任何重复都放过」。
 - 验证：`esa25_ci` 上该脚本输出 `FastAPI PostgreSQL routes: dashboard/orders/runs/approval-resume/aftersale/webhook all passed`；本机 `pytest -q` → **243 passed / 40.74s**。
 - 未验证：CI 第 14 步 `verify_v25_pg_migration_recovery.py` 需要 `pg_dump`/`pg_restore`，本机无 pg 客户端，只能由远端 CI（会 `apt-get install postgresql-client`）首次跑出结论。
+- 远端第二轮：步骤 12 已通过，第 14 步 `verify_v25_pg_migration_recovery.py` 失败。日志（借用本机 git 凭据临时拉取，未落盘）显示 `pg_restore: error: could not execute query: ERROR: unrecognized configuration parameter "transaction_timeout"`。
+- 根因：CI 用 apt 装的 `pg_dump/pg_restore` 版本高于服务端（pgvector:pg16）。PG17 的 pg_dump 会在 dump 里写入 `SET transaction_timeout`，PG16 服务端不认，restore 直接失败。属于**客户端/服务端版本错配**，与业务代码无关。
+- 修法：删掉 `apt-get install postgresql-client`，改用服务容器自带的同版本工具 —— 该脚本本来就支持 `V25_PG_DOCKER_CONTAINER` 走 `docker exec`，在 CI 里传 `${{ job.services.postgres.id }}` 与 `V25_PG_USER=esa25`。本机用 `esa25-pgvector` 验证同路径：`isolated_upgrade_head / idempotent_seed / custom_backup_created(64096B) / isolated_downgrade_base / reupgrade+drift / backup_restore / configured_esa25_public_schema=UNCHANGED` 全部 PASS。

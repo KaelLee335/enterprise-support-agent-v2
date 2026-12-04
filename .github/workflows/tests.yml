@@ -107,9 +107,14 @@ jobs:
         run: uv run --locked python scripts/verify_v25_api.py
       - name: Verify PostgreSQL-backed business API routes
         run: uv run --locked python scripts/verify_v25_postgres_api_routes.py
-      - name: Install PostgreSQL client utilities
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Verify isolated PostgreSQL migration and backup recovery
+        env:
+          # Use the server's own pg_dump/pg_restore. A distro client newer than the
+          # pg16 service emits `SET transaction_timeout`, which pg16 cannot restore
+          # ("unrecognized configuration parameter"). The verifier already supports
+          # driving the tools through `docker exec`.
+          V25_PG_DOCKER_CONTAINER: ${{ job.services.postgres.id }}
+          V25_PG_USER: esa25
         run: uv run --locked python scripts/verify_v25_pg_migration_recovery.py
 
   pytest:
