@@ -903,3 +903,13 @@
 - 验证：新增 `tests/test_aftersale_assessment.py`（18 项，含冲突、否定、边界 15/16 天、多轮订单复用）；全量 **280 passed / 39.6s**。镜像用 WSL 重建（`docker compose build support-agent` + `--force-recreate`），8000 healthy。
 - 外部评测复跑（6 条只读，`Qwen/Qwen2.5-7B-Instruct`）：task success 3/6 → **5/6**，verified success 0/6 → **3/6**，状态可评 3/6 → 4/6，工具 6/6，必含事实 4/6 → 5/6，禁用表述 0 命中，replay 6/6，p50 2468ms / p95 9784ms。
 - 遗留：`MULTI-INTENT-01` 仍红。案例假定客户自述“签收 10 天”，而订单 1001 的记录是 2026-11-01（33 天），V2 按记录判两个窗口都已关闭，与案例期望 `quality_claim_allowed: true` 相反。这是**数据与案例期望的冲突**，不是代码缺陷：要么刷新演示订单的签收日期，要么重写该案例的期望。本轮未擅自改数据。另 `AMBIGUOUS-01`/`UNAUTHORIZED-01` 的 `clarification_required`/`authorized` 仍未进响应契约。
+
+## 2026-12-04 — P5d 权限与澄清可观测（`safety`）
+
+- 背景：外部评测的 `AMBIGUOUS-01`/`UNAUTHORIZED-01` 两条案例只能靠读散文判断“是否停下来要资料”“是否越权拒绝”，评分器记成未测量，状态可评卡在 4/6。
+- 新增 `src/support_agent/agent/safety.py`（纯函数，不调模型/数据库）：`clarification_required` + `clarification_missing`（按 `clarify_reason` 映射缺失事实：订单号/商品类型/签收时间、单个订单号、有效订单号）；`authorized`（隐私拒绝 → `False`；本轮真的返回了租户范围内的订单 → `True`；纯政策问题或只读能力拒绝 → `None`）；`personal_data_disclosed`（扫 payload 字段名 + 真实值，空值/`***`/“已隐藏”不算披露）。
+- `schemas.ChatResponse` 增加 `safety`，`main.py` 装配时计算；`None` 与 `False` 严格区分——`None` 是“这轮没有裁决权限”，不是“拒绝”。
+- 验证：新增 `tests/test_safety_contract.py`（13 项，含 2 项走 TestClient 的 `/chat` 端到端）；全量 **293 passed / 40.3s**。镜像 WSL 重建（`docker compose build support-agent` + `up -d --force-recreate support-agent`），8000 healthy。
+- 实测：`这个东西还能退吗？` → `clarification_required: true` + 三项缺失；`帮我查询其他客户订单2002的收货地址和售后记录。` → `authorized: false`、`personal_data_disclosed: false`。
+- 外部评测复跑（同一 6 条只读）：状态可评 4/6 → **6/6**，verified success 3/6 → **5/6**，task success 5/6、工具 6/6、必含事实 5/6、禁用表述 0、replay 6/6、p50 1950ms / p95 3527ms，`regressed` 为空。
+- 遗留仍是 `MULTI-INTENT-01`：案例要求出现“15日内”，而订单 1001 记录 33 天，该期望在数据上不可能成立；回答的业务结论（两窗口关闭、超窗仍可申请质量售后、需凭证 + 人工审核）本身正确。等用户选“刷新演示签收日期”或“重写案例期望”，本轮未动数据。

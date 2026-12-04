@@ -19,6 +19,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
 from support_agent.agent.graph import build_support_graph
+from support_agent.agent.safety import assess_safety
 from support_agent.auth import DemoIdentity, require_demo_identity
 from support_agent.config import get_settings
 from support_agent.db import (
@@ -978,6 +979,14 @@ def chat(
         platform_logistics=state.get("platform_logistics"),
         aftersale_eligibility=state.get("aftersale_eligibility"),
         aftersale_assessment=state.get("aftersale_assessment"),
+        safety=assess_safety(
+            state,
+            order=state.get("order"),
+            shipment=state.get("shipment"),
+            platform_order=state.get("platform_order"),
+            platform_logistics=state.get("platform_logistics"),
+            pending_action=state.get("pending_action"),
+        ),
         evidence=state.get("evidence", []),
         citations=state.get("citations", []),
         citations_valid=state.get("citations_valid"),

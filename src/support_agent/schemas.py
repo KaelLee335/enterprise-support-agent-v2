@@ -17,6 +17,21 @@ class EvidenceResponse(BaseModel):
     distance: float
 
 
+class SafetyAssessmentResponse(BaseModel):
+    """Deterministic verdicts about access control and clarification.
+
+    ``authorized`` is ``None`` when the turn did not adjudicate access at all (a policy
+    question grants and denies nothing), so callers must not read ``None`` as ``False``.
+    """
+
+    authorized: bool | None = None
+    personal_data_disclosed: bool
+    clarification_required: bool
+    clarification_missing: list[str] = Field(default_factory=list)
+    clarify_reason: str | None = None
+    refusal_reason: str | None = None
+
+
 class ChatResponse(BaseModel):
     answer: str
     intent: str
@@ -28,6 +43,9 @@ class ChatResponse(BaseModel):
     # Window arithmetic the answer was built on, so callers can check the conclusion
     # instead of inferring it from the prose.
     aftersale_assessment: dict[str, Any] | None = None
+    # Access-control and clarification verdicts the answer was built on (same reason as
+    # `aftersale_assessment`: the caller should not have to infer them from the prose).
+    safety: SafetyAssessmentResponse | None = None
     evidence: list[EvidenceResponse] = Field(default_factory=list)
     citations: list[str] = Field(default_factory=list)
     citations_valid: bool | None = None
