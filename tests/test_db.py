@@ -44,7 +44,7 @@ def test_initialization_imports_v1_and_fixed_order(tmp_path):
     assert fixed_order["received_date"] == "2026-11-01"
     assert fixed_order["feedback_date"] == "2026-11-11"
     with sqlite3.connect(db_path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 def test_order_query_is_scoped_to_tenant(tmp_path):
@@ -242,7 +242,7 @@ def test_database_upgrade_rebuilds_webhook_tables_and_preserves_rows(tmp_path):
     initialize_database(db_path, seed_path)
 
     with sqlite3.connect(db_path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         event_pk = tuple(row[1] for row in sorted(
             (row for row in connection.execute("PRAGMA table_info(webhook_events)") if row[5]),
@@ -256,6 +256,8 @@ def test_database_upgrade_rebuilds_webhook_tables_and_preserves_rows(tmp_path):
         assert state_pk == ("platform", "tenant_id", "store_id", "order_id")
         assert connection.execute("SELECT COUNT(*) FROM webhook_events").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM platform_order_states").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM support_tickets").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM ticket_messages").fetchone()[0] == 0
 
 
 def test_database_migration_failure_rolls_back_table_rebuild(tmp_path):
