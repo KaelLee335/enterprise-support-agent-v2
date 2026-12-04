@@ -31,6 +31,7 @@ from support_agent.db import (
     create_support_ticket as create_ticket_record,
     list_support_tickets,
     fetch_support_ticket,
+    ticket_metrics,
     append_support_ticket_message,
     set_agent_support_ticket_status,
     update_support_ticket_status,
@@ -92,6 +93,7 @@ from support_agent.schemas import (
     TicketMessageRequest,
     TicketStatusRequest,
     TicketResponse,
+    TicketMetricsResponse,
 )
 from support_agent.observability import (
     begin_agent_event_capture, finish_agent_event_capture, configure_logging,
@@ -297,6 +299,21 @@ def create_ticket(
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {**ticket, "messages": []}
+
+
+@app.get("/tickets/metrics", response_model=TicketMetricsResponse)
+def ticket_operation_metrics(
+    identity: DemoIdentity = Depends(require_demo_identity),
+) -> dict:
+    """Ticket operations metrics, computed over exactly the tickets this identity can see.
+
+    Declared before ``/tickets/{ticket_id}`` on purpose: otherwise FastAPI would match
+    ``metrics`` as a ticket id and every call would 404.
+    """
+    try:
+        return ticket_metrics(settings.database_path, identity)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @app.get("/tickets/{ticket_id}", response_model=TicketResponse)
@@ -883,6 +900,8 @@ def chat(
                 "run_id": run_id,
                 "trace_id": trace_id,
                 "conversation": history,
+                # Plan-only turns stop before the approval interrupt (see ChatRequest.dry_run).
+                "dry_run": bool(chat_request.dry_run),
                 # Clear fields from a previous turn before evaluating this one.
                 "intent": "",
                 "order_id": None,

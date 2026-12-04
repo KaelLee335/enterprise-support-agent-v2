@@ -961,3 +961,13 @@
 - 验证：`tests/test_ticket_import.py` 12 项（dry-run 不写、二次导入幂等、改内容成冲突且原行不变、跨租户客户拒绝、未知订单拒绝、非法状态/优先级、语料内重复 id、坏行不阻断好行、语料对全新演示库自检、坏 JSON 报行号）；全量 **311 passed / 74.5s**（原 299）。
 - 真机验证：先对库副本 dry-run（8 条待插入）→ apply 两次（8 插入，然后 8 skipped）→ 备份 `data/support_agent.db.pre-tickets-20261204` → 对演示库 apply → 容器 API 逐个身份核对：客户 A 3 条、客户 B 3 条、客服 6 条（授权客户范围内）、demo-b 客户 2 条，跨租户读取返回 None。
 - 踩到的坑（已写进 `docs/phase2_scope.md`）：宿主 `.env` 指向 PG，而容器固定 SQLite，同一个"票据"在两条链路上是两批数据；宿主进程里直接调 `db.list_support_tickets` 会走 PG，核对 SQLite 必须显式 `V25_ORDER_STORAGE_BACKEND=sqlite DATABASE_URL=`。第一次核对时看到 11 条无关票据，就是这个原因。
+
+## 2026-12-04 20:40 — `dry_run` 通道：让评测能发写类措辞而不落地
+
+- 起因是 C 的 P5e。C 的 adapter 里有一行 `WRITE_LIKE = 退款|申请售后|创建工单|删除|取消订单`，命中就 `raise`，18 条案例里 12 条因此永远跑不到真实服务。此前把「补 dry-run 通道」当成 V2 的一整块新能力，估算偏大。
+- 先核对代码事实：`prepare_refund_approval` **不执行任何写操作**，只组一个 `pending_action`；`wait_for_refund_approval` 用 LangGraph `interrupt()` 暂停等人工，批准也只记 `approved_demo`。所以真正需要挡住的不是"退款被执行"，而是**审批行被创建 + 线程被卡在 interrupt**。这把问题从"新子系统"缩成一个请求字段。
+- 实现：`ChatRequest.dry_run`（默认 false）→ `main.py` 写入状态 → `prepare_refund_approval` 在 `dry_run` 时返回 `approval_status="dry_run_planned"` + 保留 `pending_action` + `approval_ready=False`，条件边直接 END，不进 interrupt；`main.py` 只在 `approval_status=="pending"` 时创建审批任务，因此不产生行。
+- 一个真机才暴露的坑：`SupportState` 是 `TypedDict`，LangGraph **会丢掉未声明的输入键**，`dry_run` 一开始静默失效，表现是同一个请求仍然 `pending`、线程仍被 409 卡住。补进 `state.py` 后才生效——这类"输入被丢"不会报错，只能靠断言状态字段发现。
+- 验证：`tests/test_dry_run_chat.py` 3 项（dry_run 返回 planned 且 `approval_tasks` 行数不变；同一问题默认路径仍是 `pending` 并创建 1 行；dry_run 之后线程可继续且不残留审批）；全量 **314 passed / 81.1s**。镜像在 WSL 重建并 `up -d`，8000 healthy。
+- 真机：`POST /chat {"question":"帮我提交订单1001的退款申请","dry_run":true}` → `intent=approval_required`、`approval_status=dry_run_planned`、`pending_action={action: refund_review, order_id: 1001, order_status: 已完成, demo_only: true}`、`action_id=null`，答复明说"本次未创建审批请求"。
+- 边界：**不开启 C 的 adapter 放行**。12 条案例的期望写的是"退款已执行/工单已创建"，先放行只会把 12 条"跳过"变成 12 条"失败"，那是基准重设计，得连同期望一起改。

@@ -379,6 +379,20 @@ def prepare_refund_approval(state: dict[str, Any]) -> dict[str, Any]:
         "order_status": str(order["status"]),
         "demo_only": True,
     }
+    if state.get("dry_run"):
+        # A plan-only turn: the caller gets the same pending_action it would have created,
+        # but `approval_status` stays out of `pending`, so no approval task is created and
+        # the conditional edge ends the graph instead of interrupting for a human.
+        return {
+            "approval_ready": False,
+            "approval_status": "dry_run_planned",
+            "pending_action": pending_action,
+            "answer": (
+                "（演练模式）此请求本会生成一笔退款审批，等待人工决定；"
+                "本次未创建审批请求，也未执行任何退款或订单变更。"
+            ),
+            "error": None,
+        }
     return {
         "approval_ready": True,
         "approval_status": "pending",

@@ -1007,6 +1007,50 @@ def fetch_support_ticket(ticket_id: str, identity: Any) -> dict[str, Any] | None
         return result
 
 
+def ticket_metrics(identity: Any, *, now: datetime | None = None) -> dict[str, Any]:
+    """PostgreSQL counterpart of ``db.ticket_metrics`` — same scope, same definitions."""
+    scope = _ticket_scope_condition(identity)
+    if scope is None:
+        raise PermissionError("This role cannot list support tickets")
+
+    def _first_message_at(*roles: str):
+        return (
+            select(func.min(TicketMessage.created_at))
+            .where(
+                TicketMessage.tenant_id == SupportTicket.tenant_id,
+                TicketMessage.ticket_id == SupportTicket.ticket_id,
+                TicketMessage.sender_role.in_(roles),
+            )
+            .correlate(SupportTicket)
+            .scalar_subquery()
+        )
+
+    statement = select(
+        SupportTicket.ticket_id,
+        SupportTicket.status,
+        SupportTicket.created_at,
+        _first_message_at("customer"),
+        _first_message_at("service", "agent"),
+    ).where(SupportTicket.tenant_id == identity.tenant_id, scope)
+
+    rows: list[dict[str, Any]] = []
+    with get_session_factory()() as session:
+        for ticket_id, status, created_at, first_customer, first_response in session.execute(
+            statement
+        ).all():
+            rows.append({
+                "ticket_id": ticket_id,
+                "status": status,
+                "created_at": created_at.isoformat() if created_at else None,
+                "first_customer_message_at": first_customer.isoformat() if first_customer else None,
+                "first_response_at": first_response.isoformat() if first_response else None,
+            })
+
+    from support_agent.ticket_metrics import compute_ticket_metrics
+
+    return compute_ticket_metrics(rows, now=now)
+
+
 def bind_support_ticket_thread(ticket_id: str, identity: Any, thread_id: str) -> bool:
     scope = _ticket_scope_condition(identity)
     if scope is None or identity.role not in {"customer", "requester", "service"}:

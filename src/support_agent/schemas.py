@@ -8,6 +8,12 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     thread_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     ticket_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    # Plan-only turn: a write request is assessed and answered, but no approval task is
+    # created and the graph does not pause on an interrupt. This exists so an evaluation
+    # harness can send refund/ticket wording without leaving approval rows behind; the
+    # response says `dry_run_planned` instead of `pending`, which is the difference between
+    # "an approval is waiting for a human" and "this run only described what it would ask".
+    dry_run: bool = False
 
 
 class EvidenceResponse(BaseModel):
@@ -98,6 +104,50 @@ class TicketResponse(BaseModel):
     created_at: str
     updated_at: str
     messages: list[TicketMessageResponse] = Field(default_factory=list)
+
+
+class TicketStatusDistribution(BaseModel):
+    open: int
+    in_progress: int
+    waiting_customer: int
+    waiting_approval: int
+    resolved: int
+    closed: int
+
+
+class TicketDurationSummary(BaseModel):
+    count: int
+    avg_seconds: float | None = None
+    median_seconds: float | None = None
+    max_seconds: float | None = None
+
+
+class TicketOpenAge(TicketDurationSummary):
+    oldest_ticket_id: str | None = None
+
+
+class TicketFirstResponse(BaseModel):
+    """``unanswered`` is a count, not a zero duration.
+
+    Folding unanswered tickets into the mean would make a growing backlog look like a
+    fast queue, so they are reported separately. ``unmeasurable`` covers rows that have a
+    reply but no customer message to measure from (imported data can look like that).
+    """
+
+    answered: int
+    unanswered: int
+    unmeasurable: int
+    avg_seconds: float | None = None
+    median_seconds: float | None = None
+    max_seconds: float | None = None
+
+
+class TicketMetricsResponse(BaseModel):
+    generated_at: str
+    total: int
+    by_status: TicketStatusDistribution
+    open_age: TicketOpenAge
+    first_response: TicketFirstResponse
 
 
 class ApprovalDecision(BaseModel):

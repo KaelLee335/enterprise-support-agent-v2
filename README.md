@@ -163,6 +163,8 @@ RAG 评估报告、答复样例和 Bad Case 记录见 [`评估记录`](docs/eval
 
 `POST /chat` 除了 `answer` 还会返回两个可核对的判定结构：`aftersale_assessment`（签收天数来源、7 天与 15 天窗口、是否需凭证与人工审核）和 `safety`（是否需要澄清及缺失事实、是否越权、是否真的披露了个人信息）。两者均由纯函数计算，字段语义与 `null ≠ false` 的约定见 [`API 参考`](docs/api_reference_v2_1.md#chat-响应里的可核对判定)。
 
+票据运营指标在 `GET /tickets/metrics`：状态分布、未结时长、首响时长，范围与工单队列完全一致。未回复的工单只计数、不混进首响均值，`null` 表示该组没有样本，口径见 [`API 参考`](docs/api_reference_v2_1.md#ticketsmetrics-的口径p22)。工作台「售后工单」页顶部四张卡片读的就是这个接口。
+
 ## Docker Compose
 
 适用于安装了 Docker Engine 或 Docker Desktop，并带有 Docker Compose 插件的 Linux、macOS 和 Windows 环境。首次运行前，在仓库根目录准备后端 `.env` 和宿主机数据目录。

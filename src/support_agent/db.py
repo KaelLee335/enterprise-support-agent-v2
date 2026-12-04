@@ -1756,6 +1756,40 @@ def list_support_tickets(
     return [dict(row) for row in rows]
 
 
+def ticket_metrics(
+    database_path: Path, identity: Any, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Read-only ticket operation metrics, scoped to what this identity may see.
+
+    The scope clause is the same one ``list_support_tickets`` uses, so the metrics can
+    never count a ticket the caller could not open. Aggregation happens in
+    ``ticket_metrics.compute_ticket_metrics``; this function only collects rows.
+    """
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.ticket_metrics(identity, now=now)
+    scope = _ticket_scope(identity)
+    if scope is None:
+        raise PermissionError("This role cannot list support tickets")
+    clause, values = scope
+    query = (
+        "SELECT t.ticket_id, t.status, t.created_at, "
+        "  (SELECT MIN(m.created_at) FROM ticket_messages m "
+        "   WHERE m.tenant_id = t.tenant_id AND m.ticket_id = t.ticket_id "
+        "     AND m.sender_role = 'customer') AS first_customer_message_at, "
+        "  (SELECT MIN(m.created_at) FROM ticket_messages m "
+        "   WHERE m.tenant_id = t.tenant_id AND m.ticket_id = t.ticket_id "
+        "     AND m.sender_role IN ('service', 'agent')) AS first_response_at "
+        "FROM support_tickets t WHERE t.tenant_id = ? AND " + clause
+    )
+    with closing(connect(database_path)) as connection:
+        rows = connection.execute(query, (identity.tenant_id, *values)).fetchall()
+    from support_agent.ticket_metrics import compute_ticket_metrics
+
+    return compute_ticket_metrics((dict(row) for row in rows), now=now)
+
+
 def fetch_support_ticket(
     database_path: Path, ticket_id: str, identity: Any
 ) -> dict[str, Any] | None:

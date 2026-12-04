@@ -65,12 +65,23 @@ Ticket 数据由当前身份授权范围决定，客户端不能指定 `tenant_i
 |---|---|---|
 | `POST /tickets` | 创建工单（`subject`；客服可提交目标 `customer_id`） | 客户只能为自己创建；客服必须有该客户的有效授权 |
 | `GET /tickets?status=` | 查询工单队列 | 客户本人、客服授权客户、被分配审批人的关联线程；管理员不自动看到业务工单 |
+| `GET /tickets/metrics` | 票据运营指标：状态分布、未结时长、首响时长 | 与 `GET /tickets` 同一可见范围；该路由必须先于 `/tickets/{ticket_id}` 注册，否则 `metrics` 会被当成工单号 |
 | `GET /tickets/{ticket_id}` | 查看工单和消息 | 越租户/越归属统一 404 |
 | `POST /tickets/{ticket_id}/messages` | 写入客户/客服消息 | 仅客户和客服，关闭工单拒绝写入 |
 | `PATCH /tickets/{ticket_id}/status` | 转移工单状态 | 仅客服，服务端校验状态转移表 |
 | `POST /chat`（可选 `ticket_id`） | 把 Agent Thread 绑定工单并记录每轮消息、Run ID 与答复 | Ticket ACL 在每次请求重新执行；同一获授权 Ticket 可由客户与获授权客服继续 |
 
 Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进入 `waiting_approval`，恢复完成后进入 `in_progress`。审批人只能查看分配给自己的关联 Ticket，不能向对话写消息或更新审批结果以外的工单状态。页面刷新时从 API 加载 Ticket 消息。SQLite 本机库已迁移至 schema v3 并完成本机 API 验收；PostgreSQL `esa25` 尚待迁移至 `e4c281a8d2f0`，容器验收未执行。
+
+### `/tickets/metrics` 的口径（P2.2）
+
+返回 `generated_at`、`total`、`by_status`、`open_age`、`first_response`。口径写死在 `docs/phase2_scope.md`，实现见 `src/support_agent/ticket_metrics.py`（纯函数，注入时钟）：
+
+- **范围**：与 `GET /tickets` 使用同一个 scope 子句，指标不可能统计到调用方打不开的工单。
+- **`by_status`**：六个状态全部出现，没出现的记 0，避免调用方把缺键当成 0 还是「未知」。
+- **`open_age`**：只对 `open` / `in_progress` / `waiting_customer` / `waiting_approval` 计算 `now - created_at`；`resolved` / `closed` 不进这个分母。`created_at` 在未来（坏数据）按 0 处理，不产生负时长。`oldest_ticket_id` 给最老的那条。
+- **`first_response`**：客户首条消息 → 该票据第一条 `service` / `agent` 消息。**未回复的工单只计数、不进均值**——把 0 混进平均会让积压看起来更快。有回应但没有客户消息（或回应早于客户消息）的记为 `unmeasurable`，同样不进均值。
+- 时长为 `null` 表示该组没有样本，不是 0 秒。`avg_seconds` / `median_seconds` / `max_seconds` 均为秒。
 
 ### `/chat` 响应里的可核对判定
 
@@ -90,6 +101,16 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 **`null` 不等于 `false`**：两个结构里的布尔字段为 `null` 时表示「这一轮无法判定」，例如纯政策问题既没有授权也没有拒绝、订单没有签收日期、本轮没人问质量问题。把 `null` 当 `false` 会把「没测到」误记成「答错」，外部评测项目（`D:\evaluation`）就靠这条区分来统计可观测覆盖率。
 
 两处确定性披露：客户自述签收天数与订单记录相差超过 1 天时，答复开头必须同时点出两个天数与订单号；15 天质量窗口已关闭而模型散文未提时，追加一句说明已超过窗口。这两句由 `eligibility.describe_days_conflict` / `describe_window_gap` 生成并前置，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这两点。
+
+### 演练模式（`dry_run`）
+
+请求体加 `"dry_run": true` 后，写类请求（退款等）会被**评估但不落地**：
+
+- 响应仍是 `200`，`intent` 仍为 `approval_required`，`pending_action` 仍返回本会提交的 `{action: refund_review, order_id, order_status, demo_only: true}`；
+- 但 `approval_status` 是 **`dry_run_planned`** 而不是 `pending`，`action_id` 为 `null`，**不会创建审批任务**，也不会触发人工审批的 `interrupt`，因此线程可以继续下一轮；
+- 答复明说「本次未创建审批请求，也未执行任何退款或订单变更」。
+
+存在的理由是外部评测：`D:\evaluation` 的 18 条案例里 12 条含退款/工单措辞，此前只能整条跳过；有了这个开关，评测可以发这些话而不在演示库里留下审批行或卡住的线程。**`dry_run` 不是权限旁路**：越权、跨租户、缺订单号的判定与正式请求完全一致，只是最后一步不落地。
 
 ## Webhook
 

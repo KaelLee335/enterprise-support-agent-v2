@@ -3,6 +3,9 @@ from typing import Any, TypedDict
 
 class SupportState(TypedDict, total=False):
     question: str
+    # Plan-only turn: assess a write request but never create the approval or pause the
+    # graph. Declared here because LangGraph drops input keys that the state does not list.
+    dry_run: bool
     conversation: list[dict[str, Any]]
     trace_id: str
     thread_id: str

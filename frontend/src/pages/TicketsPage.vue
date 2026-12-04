@@ -6,6 +6,7 @@ import StatusBadge from "../components/StatusBadge.vue";
 
 const router = useRouter();
 const tickets = ref([]);
+const metrics = ref(null);
 const selected = ref(null);
 const statusFilter = ref("");
 const subject = ref("");
@@ -22,7 +23,9 @@ async function load() {
   try {
     const params = new URLSearchParams();
     if (statusFilter.value) params.set("status", statusFilter.value);
-    tickets.value = await api(`/tickets?${params}`);
+    [tickets.value, metrics.value] = await Promise.all([
+      api(`/tickets?${params}`), api("/tickets/metrics").catch(() => null),
+    ]);
     if (selected.value) {
       selected.value = tickets.value.find((item) => item.ticket_id === selected.value.ticket_id)
         ? await api(`/tickets/${selected.value.ticket_id}`) : null;
@@ -61,6 +64,13 @@ async function changeStatus(status) {
   } catch (e) { error.value = e.message; }
 }
 
+function duration(seconds) {
+  if (seconds === null || seconds === undefined) return "—";
+  if (seconds < 3600) return `${Math.round(seconds / 60)} 分`;
+  if (seconds < 86400) return `${(seconds / 3600).toFixed(1)} 小时`;
+  return `${(seconds / 86400).toFixed(1)} 天`;
+}
+
 function openConversation() {
   if (!selected.value) return;
   router.push({ path: "/chat", query: { ticket_id: selected.value.ticket_id } });
@@ -83,6 +93,13 @@ onUnmounted(() => window.removeEventListener("demo-identity-changed", load));
       <button class="button button-primary" :disabled="busy || !subject.trim()" @click="createTicket">新建工单</button>
     </section>
     <p v-if="error" class="state-card state-error">{{ error }}</p>
+    <section v-if="metrics" class="metric-grid">
+      <article class="metric-card"><span>可见工单</span><strong>{{ metrics.total }}</strong><small>当前身份范围内 · 未结 {{ metrics.open_age.count }}</small></article>
+      <article class="metric-card"><span>平均未结时长</span><strong>{{ duration(metrics.open_age.avg_seconds) }}</strong><small>仅计待处理/处理中/等待客户/等待审批</small></article>
+      <article class="metric-card"><span>平均首响时长</span><strong>{{ duration(metrics.first_response.avg_seconds) }}</strong><small>{{ metrics.first_response.answered }} 条已回应工单</small></article>
+      <article class="metric-card"><span>未回复工单</span><strong>{{ metrics.first_response.unanswered }}</strong><small>未计入首响均值</small></article>
+    </section>
+    <p v-if="metrics && metrics.first_response.unmeasurable" class="metric-note"><span class="notice-icon">i</span><div><strong>有回应但无法计时</strong><p>{{ metrics.first_response.unmeasurable }} 条工单缺少客户首条消息，未计入首响均值。</p></div></p>
     <section class="ticket-layout">
       <section class="content-card ticket-queue">
         <div class="section-heading"><div><h3>工单队列</h3><p>{{ tickets.length }} 条当前可见记录</p></div><select v-model="statusFilter" class="approval-filter" @change="load"><option value="">全部状态</option><option value="open">待处理</option><option value="in_progress">处理中</option><option value="waiting_customer">等待客户</option><option value="waiting_approval">等待审批</option><option value="resolved">已解决</option><option value="closed">已关闭</option></select></div>
