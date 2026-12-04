@@ -29,6 +29,12 @@ def _resolve_env_path(env_name: str, default: str) -> Path:
 @dataclass(frozen=True)
 class Settings:
     database_path: Path
+    database_url: str | None = None
+    v25_order_storage_backend: str = "sqlite"
+    v25_rag_storage_backend: str = "chroma"
+    database_pool_size: int = 5
+    database_max_overflow: int = 10
+    database_pool_timeout_seconds: float = 30.0
     demo_token_demo_a: str = "demo-a-local-token"
     demo_token_demo_b: str = "demo-b-local-token"
     demo_token_demo_a_approver: str = "demo-a-approver-local-token"
@@ -47,6 +53,11 @@ class Settings:
     siliconflow_api_key: str | None = None
     siliconflow_base_url: str = "https://api.siliconflow.cn/v1"
     siliconflow_embedding_model: str = "BAAI/bge-large-zh-v1.5"
+    siliconflow_embedding_dimension: int = 1024
+    siliconflow_embedding_timeout_seconds: float = 30.0
+    siliconflow_embedding_max_retries: int = 2
+    siliconflow_embedding_batch_size: int = 32
+    siliconflow_embedding_price_per_million_tokens: float | None = None
     siliconflow_chat_model: str = "Qwen/Qwen2.5-7B-Instruct"
     vector_store_path: Path = PROJECT_ROOT / "data" / "vector_store"
     rag_chunk_size: int = 400
@@ -69,6 +80,17 @@ def get_settings() -> Settings:
     top_k = int(os.getenv("RAG_TOP_K", "4"))
     if top_k < 1:
         raise ValueError("RAG_TOP_K must be at least 1")
+    order_storage_backend = os.getenv("V25_ORDER_STORAGE_BACKEND", "sqlite").strip().lower()
+    if order_storage_backend not in {"sqlite", "postgres"}:
+        raise ValueError("V25_ORDER_STORAGE_BACKEND must be sqlite or postgres")
+    database_url = os.getenv("DATABASE_URL") or None
+    if order_storage_backend == "postgres" and not database_url:
+        raise ValueError("DATABASE_URL is required when V25_ORDER_STORAGE_BACKEND=postgres")
+    rag_storage_backend = os.getenv("V25_RAG_STORAGE_BACKEND", "chroma").strip().lower()
+    if rag_storage_backend not in {"chroma", "pgvector"}:
+        raise ValueError("V25_RAG_STORAGE_BACKEND must be chroma or pgvector")
+    if rag_storage_backend == "pgvector" and not database_url:
+        raise ValueError("DATABASE_URL is required when V25_RAG_STORAGE_BACKEND=pgvector")
     demo_tokens = (
         os.getenv("DEMO_TOKEN_DEMO_A", "demo-a-local-token"),
         os.getenv("DEMO_TOKEN_DEMO_B", "demo-b-local-token"),
@@ -83,8 +105,28 @@ def get_settings() -> Settings:
     logistics_timeout = float(os.getenv("LOGISTICS_TIMEOUT_SECONDS", "3"))
     if logistics_timeout <= 0:
         raise ValueError("LOGISTICS_TIMEOUT_SECONDS must be positive")
+    embedding_timeout = float(os.getenv("SILICONFLOW_EMBEDDING_TIMEOUT_SECONDS", "30"))
+    embedding_retries = int(os.getenv("SILICONFLOW_EMBEDDING_MAX_RETRIES", "2"))
+    embedding_batch_size = int(os.getenv("SILICONFLOW_EMBEDDING_BATCH_SIZE", "32"))
+    embedding_dimension = int(os.getenv("SILICONFLOW_EMBEDDING_DIMENSION", "1024"))
+    embedding_price_raw = os.getenv("SILICONFLOW_EMBEDDING_PRICE_PER_MILLION_TOKENS")
+    embedding_price = float(embedding_price_raw) if embedding_price_raw else None
+    if embedding_timeout <= 0 or embedding_retries < 0 or embedding_retries > 5:
+        raise ValueError("invalid SiliconFlow Embedding timeout or retry configuration")
+    if embedding_batch_size < 1 or embedding_batch_size > 128 or embedding_dimension < 1:
+        raise ValueError("invalid SiliconFlow Embedding batch size or dimension")
+    if embedding_price is not None and embedding_price < 0:
+        raise ValueError("Embedding price cannot be negative")
     return Settings(
         database_path=database_path,
+        database_url=database_url,
+        v25_order_storage_backend=order_storage_backend,
+        v25_rag_storage_backend=rag_storage_backend,
+        database_pool_size=int(os.getenv("DATABASE_POOL_SIZE", "5")),
+        database_max_overflow=int(os.getenv("DATABASE_MAX_OVERFLOW", "10")),
+        database_pool_timeout_seconds=float(
+            os.getenv("DATABASE_POOL_TIMEOUT_SECONDS", "30")
+        ),
         demo_token_demo_a=os.getenv("DEMO_TOKEN_DEMO_A", "demo-a-local-token"),
         demo_token_demo_b=os.getenv("DEMO_TOKEN_DEMO_B", "demo-b-local-token"),
         demo_token_demo_a_approver=os.getenv(
@@ -123,6 +165,11 @@ def get_settings() -> Settings:
         siliconflow_embedding_model=os.getenv(
             "SILICONFLOW_EMBEDDING_MODEL", "BAAI/bge-large-zh-v1.5"
         ),
+        siliconflow_embedding_dimension=embedding_dimension,
+        siliconflow_embedding_timeout_seconds=embedding_timeout,
+        siliconflow_embedding_max_retries=embedding_retries,
+        siliconflow_embedding_batch_size=embedding_batch_size,
+        siliconflow_embedding_price_per_million_tokens=embedding_price,
         siliconflow_chat_model=os.getenv(
             "SILICONFLOW_CHAT_MODEL", "Qwen/Qwen2.5-7B-Instruct"
         ),

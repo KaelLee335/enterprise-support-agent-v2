@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -112,6 +112,9 @@ CREATE TABLE IF NOT EXISTS approval_tasks (
     decision TEXT CHECK (decision IN ('approve','reject') OR decision IS NULL),
     decision_by TEXT,
     decision_at TEXT,
+    resume_status TEXT NOT NULL DEFAULT 'not_started' CHECK (resume_status IN ('not_started','recorded','running','failed','completed')),
+    resume_attempts INTEGER NOT NULL DEFAULT 0 CHECK (resume_attempts >= 0),
+    resume_error_type TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (tenant_id, customer_id) REFERENCES customers(tenant_id, customer_id),
@@ -134,6 +137,20 @@ CREATE TABLE IF NOT EXISTS approval_task_events (
     details_json TEXT NOT NULL DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS approval_resume_attempts (
+    attempt_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES approval_tasks(task_id),
+    tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id),
+    actor_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running','failed','completed')),
+    error_type TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    FOREIGN KEY (tenant_id, actor_id) REFERENCES tenant_users(tenant_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_approval_resume_task_started
+    ON approval_resume_attempts(tenant_id, task_id, started_at);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     run_id TEXT PRIMARY KEY,
     trace_id TEXT NOT NULL,
@@ -147,6 +164,47 @@ CREATE TABLE IF NOT EXISTS agent_runs (
     is_demo INTEGER NOT NULL DEFAULT 1 CHECK (is_demo IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS idx_agent_runs_tenant ON agent_runs(tenant_id, started_at);
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+    ticket_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id),
+    customer_id TEXT NOT NULL,
+    store_id TEXT,
+    order_id TEXT,
+    order_source TEXT NOT NULL DEFAULT 'internal',
+    subject TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open','in_progress','waiting_customer','waiting_approval','resolved','closed')),
+    priority TEXT NOT NULL DEFAULT 'normal'
+        CHECK (priority IN ('low','normal','high','urgent')),
+    thread_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (tenant_id, ticket_id),
+    FOREIGN KEY (tenant_id, customer_id)
+        REFERENCES customers(tenant_id, customer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_tenant_status_updated
+    ON support_tickets(tenant_id, status, updated_at);
+CREATE INDEX IF NOT EXISTS idx_tickets_customer_created
+    ON support_tickets(tenant_id, customer_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tickets_tenant_thread
+    ON support_tickets(tenant_id, thread_id) WHERE thread_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    message_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    ticket_id TEXT NOT NULL,
+    sender_id TEXT,
+    sender_role TEXT NOT NULL CHECK (sender_role IN ('customer','service','agent')),
+    content TEXT NOT NULL,
+    run_id TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (tenant_id, ticket_id)
+        REFERENCES support_tickets(tenant_id, ticket_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_messages_tenant_ticket_created
+    ON ticket_messages(tenant_id, ticket_id, created_at);
 
 CREATE TABLE IF NOT EXISTS aftersale_requests (
     request_id TEXT PRIMARY KEY,
@@ -203,6 +261,12 @@ class AftersaleIdempotencyConflict(ValueError):
 
 class WebhookEventConflict(ValueError):
     """An event id was replayed with a different signed payload."""
+
+
+def _use_postgres() -> bool:
+    from support_agent.config import get_settings
+
+    return get_settings().v25_order_storage_backend == "postgres"
 
 
 def connect(database_path: Path) -> sqlite3.Connection:
@@ -309,6 +373,21 @@ def _migrate_schema(connection: sqlite3.Connection) -> None:
         }
         if not {"actor_id", "customer_id"}.issubset(aftersale_columns):
             raise RuntimeError("Database schema version mismatch: aftersale_requests")
+        task_columns = {row["name"] for row in connection.execute("PRAGMA table_info(approval_tasks)")}
+        if not {"resume_status", "resume_attempts", "resume_error_type"}.issubset(task_columns):
+            raise RuntimeError("Database schema version mismatch: approval_tasks")
+        if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='approval_resume_attempts'").fetchone() is None:
+            raise RuntimeError("Database schema version mismatch: approval_resume_attempts")
+        ticket_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(support_tickets)")
+        }
+        message_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(ticket_messages)")
+        }
+        if not {"tenant_id", "customer_id", "thread_id", "order_source"}.issubset(ticket_columns):
+            raise RuntimeError("Database schema version mismatch: support_tickets")
+        if not {"tenant_id", "ticket_id", "run_id"}.issubset(message_columns):
+            raise RuntimeError("Database schema version mismatch: ticket_messages")
         return
 
     connection.execute("BEGIN IMMEDIATE")
@@ -320,6 +399,25 @@ def _migrate_schema(connection: sqlite3.Connection) -> None:
         if _primary_key_columns(connection, "platform_order_states") != target_states:
             _rebuild_platform_order_states_for_store_scope(connection)
         _ensure_aftersale_audit_columns(connection)
+        task_columns = {row["name"] for row in connection.execute("PRAGMA table_info(approval_tasks)")}
+        if "resume_status" not in task_columns:
+            connection.execute("ALTER TABLE approval_tasks ADD COLUMN resume_status TEXT NOT NULL DEFAULT 'not_started'")
+        if "resume_attempts" not in task_columns:
+            connection.execute("ALTER TABLE approval_tasks ADD COLUMN resume_attempts INTEGER NOT NULL DEFAULT 0")
+        if "resume_error_type" not in task_columns:
+            connection.execute("ALTER TABLE approval_tasks ADD COLUMN resume_error_type TEXT")
+        connection.execute("""CREATE TABLE IF NOT EXISTS approval_resume_attempts (
+            attempt_id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL REFERENCES approval_tasks(task_id),
+            tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id),
+            actor_id TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('running','failed','completed')),
+            error_type TEXT,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            FOREIGN KEY (tenant_id, actor_id) REFERENCES tenant_users(tenant_id, user_id)
+        )""")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_approval_resume_task_started ON approval_resume_attempts(tenant_id, task_id, started_at)")
         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         connection.commit()
     except Exception:
@@ -347,6 +445,10 @@ def _insert_order(connection: sqlite3.Connection, order: dict[str, Any]) -> None
 
 def initialize_database(database_path: Path, seed_path: Path) -> None:
     """Create the demo schema and idempotently import the V1/fixed demo orders."""
+    if _use_postgres():
+        # Schema changes and synthetic data are explicit Alembic/seed operations.
+        # Never initialize or seed the old SQLite business store in PG mode.
+        return
     logger.info("Initializing SQLite database at %s", database_path)
     source = json.loads(seed_path.read_text(encoding="utf-8"))
     with closing(connect(database_path)) as connection:
@@ -461,6 +563,10 @@ def initialize_database(database_path: Path, seed_path: Path) -> None:
 
 
 def fetch_tenant_user(database_path: Path, tenant_id: str, user_id: str) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_tenant_user(tenant_id, user_id)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT tenant_id, user_id, role, customer_id, is_active
@@ -471,6 +577,10 @@ def fetch_tenant_user(database_path: Path, tenant_id: str, user_id: str) -> dict
 
 
 def list_tenant_users(database_path: Path, admin: Any) -> list[dict[str, Any]] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_tenant_users(admin)
     with closing(connect(database_path)) as connection:
         permitted = connection.execute(
             """SELECT 1 FROM tenant_users WHERE tenant_id = ? AND user_id = ?
@@ -488,6 +598,10 @@ def list_tenant_users(database_path: Path, admin: Any) -> list[dict[str, Any]] |
 
 
 def find_customer_user(database_path: Path, tenant_id: str, customer_id: str) -> str | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.find_customer_user(tenant_id, customer_id)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT user_id FROM tenant_users WHERE tenant_id = ? AND customer_id = ?
@@ -498,6 +612,10 @@ def find_customer_user(database_path: Path, tenant_id: str, customer_id: str) ->
 
 
 def find_tenant_approver(database_path: Path, tenant_id: str) -> str | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.find_tenant_approver(tenant_id)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT user_id FROM tenant_users WHERE tenant_id = ? AND role = 'approver'
@@ -511,6 +629,10 @@ def set_tenant_user_role(
     database_path: Path, admin: Any, user_id: str, role: str,
     customer_id: str | None = None,
 ) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.set_tenant_user_role(admin, user_id, role, customer_id)
     if role not in {"customer", "service", "approver", "admin"}:
         return False
     if (role == "customer") != bool(customer_id):
@@ -547,6 +669,12 @@ def set_service_customer_grant(
     database_path: Path, admin: Any, service_user_id: str,
     customer_id: str, *, allowed: bool,
 ) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.set_service_customer_grant(
+            admin, service_user_id, customer_id, allowed=allowed
+        )
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -582,7 +710,44 @@ def set_service_customer_grant(
 
 def fetch_order(database_path: Path, order_id: str, identity: Any) -> dict[str, Any] | None:
     """Return only an order covered by the caller's persisted tenant authorization."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_order(order_id, identity)
     role = {"requester": "customer"}.get(identity.role, identity.role)
+    from support_agent.config import get_settings
+
+    if get_settings().v25_order_storage_backend == "postgres":
+        from support_agent.persistence.database import get_session_factory
+        from support_agent.persistence.repositories import OrderRepository
+
+        scoped_identity = _identity_with_normalized_role(identity, role)
+        order = OrderRepository(get_session_factory()).get_for_identity(order_id, scoped_identity)
+        if order is None:
+            return None
+        iso = lambda value: value.isoformat() if value else None
+        return {
+            "order_id": order.order_id,
+            "tenant_id": order.tenant_id,
+            "customer_id": order.customer_id,
+            "owner_customer_id": order.customer_id,
+            "product": order.product,
+            "product_type": order.product_type,
+            "is_customized": order.is_customized,
+            "quantity": order.quantity,
+            "amount_cents": order.amount_minor,
+            "currency": order.currency,
+            "status": order.status,
+            "created_date": iso(order.created_at),
+            "paid_date": None,
+            "shipped_date": None,
+            "received_date": None,
+            "feedback_date": None,
+            "issue_description": order.issue_description,
+            "refund_started_date": None,
+            "refund_completed_date": None,
+            "is_demo": bool(order.is_demo),
+        }
     with closing(connect(database_path)) as connection:
         if role == "customer" and identity.customer_id:
             row = connection.execute(
@@ -621,7 +786,48 @@ def list_orders_for_identity(
     database_path: Path, identity: Any, *, search: str = "", status: str = "", limit: int = 100
 ) -> list[dict[str, Any]]:
     """List only orders the current trusted identity may read; scope is enforced in SQL."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_orders_for_identity(
+            identity, search=search, status=status, limit=limit
+        )
     role = {"requester": "customer"}.get(identity.role, identity.role)
+    from support_agent.config import get_settings
+
+    if get_settings().v25_order_storage_backend == "postgres":
+        from support_agent.persistence.database import get_session_factory
+        from support_agent.persistence.repositories import OrderRepository
+
+        scoped_identity = _identity_with_normalized_role(identity, role)
+        repository = OrderRepository(get_session_factory())
+        result = []
+        for order in repository.list_for_identity(
+            scoped_identity, search=search, status=status, limit=limit
+        ):
+            result.append({
+                "order_id": order.order_id,
+                "tenant_id": order.tenant_id,
+                "customer_id": order.customer_id,
+                "owner_customer_id": order.customer_id,
+                "product": order.product,
+                "product_type": order.product_type,
+                "is_customized": order.is_customized,
+                "quantity": order.quantity,
+                "amount_cents": order.amount_minor,
+                "currency": order.currency,
+                "status": order.status,
+                "created_date": order.created_at.isoformat() if order.created_at else None,
+                "paid_date": None,
+                "shipped_date": None,
+                "received_date": None,
+                "feedback_date": None,
+                "issue_description": order.issue_description,
+                "refund_started_date": None,
+                "refund_completed_date": None,
+                "is_demo": bool(order.is_demo),
+            })
+        return result
     params: list[Any] = [identity.tenant_id]
     scope_params: list[Any] = []
     scope = ""
@@ -669,8 +875,25 @@ def list_orders_for_identity(
     return [dict(row) for row in rows]
 
 
+def _identity_with_normalized_role(identity: Any, role: str) -> Any:
+    if identity.role == role:
+        return identity
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        user_id=identity.user_id,
+        tenant_id=identity.tenant_id,
+        customer_id=identity.customer_id,
+        role=role,
+    )
+
+
 def dashboard_for_identity(database_path: Path, identity: Any) -> dict[str, Any]:
     """Return real, identity-scoped counters; unavailable telemetry stays null."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.dashboard_for_identity(identity)
     with closing(connect(database_path)) as connection:
         counts = connection.execute(
             """SELECT COUNT(*) AS total,
@@ -703,12 +926,17 @@ def dashboard_for_identity(database_path: Path, identity: Any) -> dict[str, Any]
 
 
 def list_approval_history(database_path: Path, identity: Any) -> list[dict[str, Any]]:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_approval_history(identity)
     if identity.role != "approver":
         return []
     with closing(connect(database_path)) as connection:
         rows = connection.execute(
             """SELECT task_id, order_id, requester_id, actor_id, approver_id,
-                      thread_id, status, decision, decision_at, created_at, updated_at
+                      thread_id, status, decision, decision_at, created_at, updated_at,
+                      resume_status, resume_attempts, resume_error_type
                FROM approval_tasks WHERE tenant_id=? AND approver_id=?
                ORDER BY created_at DESC LIMIT 100""",
             (identity.tenant_id, identity.user_id),
@@ -722,6 +950,14 @@ def create_approval_task(
     thread_id: str,
 ) -> dict[str, Any]:
     """Persist a demo assignment; caller must have already used a scoped order read."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.create_approval_task(
+            task_id=task_id, tenant_id=tenant_id, order_id=order_id,
+            customer_id=customer_id, requester_id=requester_id, actor_id=actor_id,
+            approver_id=approver_id, thread_id=thread_id,
+        )
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -791,6 +1027,10 @@ def create_approval_task(
 def fetch_approval_task_for_identity(
     database_path: Path, thread_id: str, identity: Any
 ) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_approval_task_for_identity(thread_id, identity)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT t.* FROM approval_tasks AS t
@@ -807,12 +1047,17 @@ def fetch_approval_task_for_identity(
 def list_assigned_approval_tasks(
     database_path: Path, identity: Any
 ) -> list[dict[str, Any]]:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_assigned_approval_tasks(identity)
     if identity.role != "approver":
         return []
     with closing(connect(database_path)) as connection:
         rows = connection.execute(
             """SELECT t.task_id, t.tenant_id, t.order_id, t.customer_id,
-                      t.requester_id, t.actor_id, t.status, t.created_at, t.thread_id
+                      t.requester_id, t.actor_id, t.approver_id, t.status, t.created_at, t.thread_id,
+                      t.resume_status, t.resume_attempts, t.resume_error_type
                FROM approval_tasks AS t JOIN tenant_users AS u
                 ON u.tenant_id = t.tenant_id AND u.user_id = t.approver_id
                 AND u.role = 'approver' AND u.is_active = 1
@@ -824,9 +1069,13 @@ def list_assigned_approval_tasks(
 
 
 def decide_approval_task(
-    database_path: Path, task_id: str, identity: Any, *, approved: bool
+    database_path: Path, task_id: str, identity: Any, *, approved: bool, comment: str = ""
 ) -> dict[str, Any] | None:
     """Atomically consume one pending task assigned to the current approver."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.decide_approval_task(task_id, identity, approved=approved, comment=comment)
     status = "approved_demo" if approved else "rejected"
     decision = "approve" if approved else "reject"
     now = datetime.now(timezone.utc).isoformat()
@@ -845,7 +1094,8 @@ def decide_approval_task(
                 return None
             cursor = connection.execute(
                 """UPDATE approval_tasks SET status = ?, decision = ?, decision_by = ?,
-                   decision_at = ?, updated_at = ? WHERE task_id = ? AND tenant_id = ?
+                   decision_at = ?, updated_at = ?, resume_status = 'recorded', resume_error_type = NULL
+                   WHERE task_id = ? AND tenant_id = ?
                    AND approver_id = ? AND status = 'pending'""",
                 (status, decision, identity.user_id, now, now, task_id,
                  identity.tenant_id, identity.user_id),
@@ -854,10 +1104,11 @@ def decide_approval_task(
                 return None
             connection.execute(
                 """INSERT INTO approval_task_events
-                   (event_id, task_id, tenant_id, actor_id, event_type, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
+                   (event_id, task_id, tenant_id, actor_id, event_type, created_at, details_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (uuid4().hex, task_id, identity.tenant_id, identity.user_id,
-                 "approved" if approved else "rejected", now),
+                 "approved" if approved else "rejected", now,
+                 json.dumps({"comment": comment} if comment else {}, ensure_ascii=False)),
             )
             result = connection.execute(
                 "SELECT * FROM approval_tasks WHERE task_id = ?", (task_id,)
@@ -865,9 +1116,178 @@ def decide_approval_task(
     return dict(result)
 
 
+def begin_approval_resume(
+    database_path: Path, task_id: str, identity: Any, *, stale_after_seconds: int = 60,
+) -> dict[str, Any] | None:
+    """Claim a persisted decision for graph resume; reclaim only stale in-flight attempts."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.begin_approval_resume(
+            task_id, identity, stale_after_seconds=stale_after_seconds
+        )
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat()
+    stale_before = now.timestamp() - stale_after_seconds
+    with closing(connect(database_path)) as connection:
+        with connection:
+            row = connection.execute(
+                """SELECT t.* FROM approval_tasks t JOIN tenant_users u
+                   ON u.tenant_id=t.tenant_id AND u.user_id=? AND u.role='approver' AND u.is_active=1
+                   WHERE t.task_id=? AND t.tenant_id=? AND t.approver_id=? AND t.decision IS NOT NULL""",
+                (identity.user_id, task_id, identity.tenant_id, identity.user_id),
+            ).fetchone()
+            if row is None or row["resume_status"] == "completed":
+                return None
+            if row["resume_status"] == "running":
+                active = connection.execute(
+                    """SELECT attempt_id, started_at FROM approval_resume_attempts
+                       WHERE task_id=? AND tenant_id=? AND status='running'
+                       ORDER BY started_at DESC LIMIT 1""",
+                    (task_id, identity.tenant_id),
+                ).fetchone()
+                if active is not None:
+                    try:
+                        started = datetime.fromisoformat(active["started_at"]).timestamp()
+                    except (TypeError, ValueError):
+                        started = now.timestamp()
+                    if started >= stale_before:
+                        return None
+                    connection.execute(
+                        "UPDATE approval_resume_attempts SET status='failed', error_type='interrupted', finished_at=? WHERE attempt_id=? AND status='running'",
+                        (now_text, active["attempt_id"]),
+                    )
+            attempt_id = uuid4().hex
+            connection.execute(
+                """UPDATE approval_tasks SET resume_status='running', resume_attempts=resume_attempts+1,
+                   resume_error_type=NULL, updated_at=? WHERE task_id=? AND tenant_id=? AND approver_id=?""",
+                (now_text, task_id, identity.tenant_id, identity.user_id),
+            )
+            connection.execute(
+                """INSERT INTO approval_resume_attempts
+                   (attempt_id, task_id, tenant_id, actor_id, status, started_at)
+                   VALUES (?, ?, ?, ?, 'running', ?)""",
+                (attempt_id, task_id, identity.tenant_id, identity.user_id, now_text),
+            )
+            result = dict(row)
+            result.update(resume_status="running", resume_attempts=int(row["resume_attempts"] or 0) + 1)
+            result["resume_attempt_id"] = attempt_id
+            return result
+
+
+def finish_approval_resume(
+    database_path: Path, task_id: str, attempt_id: str, identity: Any, *,
+    succeeded: bool, error_type: str | None = None,
+) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.finish_approval_resume(
+            task_id, attempt_id, identity, succeeded=succeeded, error_type=error_type
+        )
+    now = datetime.now(timezone.utc).isoformat()
+    status = "completed" if succeeded else "failed"
+    with closing(connect(database_path)) as connection:
+        with connection:
+            updated = connection.execute(
+                """UPDATE approval_resume_attempts SET status=?, error_type=?, finished_at=?
+                   WHERE attempt_id=? AND task_id=? AND tenant_id=? AND actor_id=? AND status='running'""",
+                (status, error_type, now, attempt_id, task_id, identity.tenant_id, identity.user_id),
+            )
+            if updated.rowcount != 1:
+                return False
+            connection.execute(
+                """UPDATE approval_tasks SET resume_status=?, resume_error_type=?, updated_at=?
+                   WHERE task_id=? AND tenant_id=? AND approver_id=?""",
+                (status, error_type, now, task_id, identity.tenant_id, identity.user_id),
+            )
+    return True
+
+
+def recover_approval_resume_completion(
+    database_path: Path, task_id: str, identity: Any,
+) -> bool:
+    """Reconcile a consumed LangGraph checkpoint after a lost HTTP/process response."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.recover_approval_resume_completion(task_id, identity)
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            task = connection.execute(
+                """SELECT 1 FROM approval_tasks t JOIN tenant_users u
+                   ON u.tenant_id=t.tenant_id AND u.user_id=? AND u.role='approver' AND u.is_active=1
+                   WHERE t.task_id=? AND t.tenant_id=? AND t.approver_id=? AND t.decision IS NOT NULL""",
+                (identity.user_id, task_id, identity.tenant_id, identity.user_id),
+            ).fetchone()
+            if task is None:
+                return False
+            connection.execute(
+                """UPDATE approval_resume_attempts SET status='completed', error_type=NULL, finished_at=?
+                   WHERE task_id=? AND tenant_id=? AND status='running'""",
+                (now, task_id, identity.tenant_id),
+            )
+            connection.execute(
+                """UPDATE approval_tasks SET resume_status='completed', resume_error_type=NULL, updated_at=?
+                   WHERE task_id=? AND tenant_id=? AND approver_id=?""",
+                (now, task_id, identity.tenant_id, identity.user_id),
+            )
+    return True
+
+
+def list_approval_task_events(
+    database_path: Path, thread_id: str, identity: Any,
+) -> list[dict[str, Any]] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_approval_task_events(thread_id, identity)
+    if identity.role != "approver":
+        return None
+    with closing(connect(database_path)) as connection:
+        task = connection.execute(
+            """SELECT task_id FROM approval_tasks WHERE thread_id=? AND tenant_id=? AND approver_id=?
+               AND EXISTS (SELECT 1 FROM tenant_users WHERE tenant_id=? AND user_id=? AND role='approver' AND is_active=1)""",
+            (thread_id, identity.tenant_id, identity.user_id, identity.tenant_id, identity.user_id),
+        ).fetchone()
+        if task is None:
+            return None
+        rows = connection.execute(
+            """SELECT event_id AS id, event_type AS type, actor_id, created_at, details_json
+               FROM approval_task_events WHERE task_id=? AND tenant_id=?
+               ORDER BY created_at, id""",
+            (task["task_id"], identity.tenant_id),
+        ).fetchall()
+        attempts = connection.execute(
+            """SELECT attempt_id, actor_id, status, error_type, started_at, finished_at
+               FROM approval_resume_attempts WHERE task_id=? AND tenant_id=?
+               ORDER BY started_at, attempt_id""",
+            (task["task_id"], identity.tenant_id),
+        ).fetchall()
+    events = [
+        {**dict(row), "details": json.loads(row["details_json"] or "{}")}
+        for row in rows
+    ]
+    for attempt in attempts:
+        common = {"actor_id": attempt["actor_id"], "attempt_id": attempt["attempt_id"]}
+        events.append({"id": f"{attempt['attempt_id']}:started", "type": "resume_started",
+                       "actor_id": attempt["actor_id"], "created_at": attempt["started_at"],
+                       "details": common})
+        if attempt["finished_at"]:
+            events.append({"id": f"{attempt['attempt_id']}:finished", "type": f"resume_{attempt['status']}",
+                           "actor_id": attempt["actor_id"], "created_at": attempt["finished_at"],
+                           "details": {**common, "error_type": attempt["error_type"]}})
+    return sorted(events, key=lambda event: (event["created_at"], event["id"]))
+
+
 def assign_approval_task(
     database_path: Path, task_id: str, admin: Any, approver_id: str
 ) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.assign_approval_task(task_id, admin, approver_id)
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -904,6 +1324,10 @@ def assign_approval_task(
 def create_agent_run(
     database_path: Path, run_id: str, trace_id: str, user_id: str, tenant_id: str
 ) -> None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.create_agent_run(run_id, trace_id, user_id, tenant_id)
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -924,6 +1348,12 @@ def update_agent_run(
     intent: str | None = None,
     error_type: str | None = None,
 ) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.update_agent_run(
+            run_id, identity, status=status, intent=intent, error_type=error_type
+        )
     if status not in {"running", "pending", "completed", "failed"}:
         raise ValueError("invalid demo run status")
     finished_at = None if status == "running" else datetime.now(timezone.utc).isoformat()
@@ -944,6 +1374,12 @@ def update_agent_run_system(
     intent: str | None = None, error_type: str | None = None,
 ) -> bool:
     """Trusted workflow callback; never accept identity data from an API payload."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.update_agent_run_system(
+            run_id, tenant_id, status=status, intent=intent, error_type=error_type
+        )
     if status not in {"running", "pending", "completed", "failed"}:
         raise ValueError("invalid demo run status")
     finished_at = None if status == "running" else datetime.now(timezone.utc).isoformat()
@@ -960,6 +1396,10 @@ def update_agent_run_system(
 def fetch_agent_run(
     database_path: Path, run_id: str, identity: Any
 ) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_agent_run(run_id, identity)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             "SELECT * FROM agent_runs WHERE run_id = ? AND tenant_id = ? AND user_id = ?",
@@ -969,6 +1409,10 @@ def fetch_agent_run(
 
 
 def list_agent_runs(database_path: Path, identity: Any, *, limit: int = 50) -> list[dict[str, Any]]:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_agent_runs(identity, limit=limit)
     with closing(connect(database_path)) as connection:
         rows = connection.execute(
             """SELECT run_id, trace_id, user_id, tenant_id, intent, status, error_type,
@@ -982,6 +1426,10 @@ def list_agent_runs(database_path: Path, identity: Any, *, limit: int = 50) -> l
 
 def delete_agent_run(database_path: Path, run_id: str, tenant_id: str) -> bool:
     """Tenant-scoped cleanup for demo/test runs; never exposed as an API route."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.delete_agent_run(run_id, tenant_id)
     with closing(connect(database_path)) as connection:
         with connection:
             cursor = connection.execute(
@@ -1005,6 +1453,14 @@ def reserve_aftersale_request(
     idempotency_key: str,
 ) -> tuple[dict[str, Any], bool]:
     """Create a tenant-scoped intent once; return (record, created_now)."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.reserve_aftersale_request(
+            request_id=request_id, tenant_id=tenant_id, user_id=user_id,
+            actor_id=actor_id, customer_id=customer_id, order_id=order_id,
+            platform=platform, reason=reason, idempotency_key=idempotency_key,
+        )
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -1055,6 +1511,13 @@ def update_aftersale_request(
     status: str,
     platform_aftersale_id: str | None = None,
 ) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.update_aftersale_request(
+            request_id, identity, status=status,
+            platform_aftersale_id=platform_aftersale_id,
+        )
     if status not in {"submitting", "pending_demo", "failed"}:
         raise ValueError("invalid demo aftersale status")
     now = datetime.now(timezone.utc).isoformat()
@@ -1073,6 +1536,10 @@ def update_aftersale_request(
 def fetch_aftersale_request(
     database_path: Path, request_id: str, identity: Any
 ) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_aftersale_request(request_id, identity)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT r.* FROM aftersale_requests AS r
@@ -1106,6 +1573,15 @@ def process_mockshop_webhook(
     payload_sha256: str,
 ) -> tuple[dict[str, Any], bool]:
     """Atomically deduplicate an event and update the latest normalized source state."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.process_mockshop_webhook(
+            event_id=event_id, event_type=event_type, tenant_id=tenant_id,
+            store_id=store_id, order_id=order_id, customer_id=customer_id,
+            platform_status=platform_status, occurred_at=occurred_at,
+            payload_sha256=payload_sha256,
+        )
     now = datetime.now(timezone.utc).isoformat()
     with closing(connect(database_path)) as connection:
         with connection:
@@ -1155,6 +1631,10 @@ def process_mockshop_webhook(
 def fetch_platform_order_state(
     database_path: Path, order_id: str, tenant_id: str, store_id: str
 ) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_platform_order_state(order_id, tenant_id, store_id)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT * FROM platform_order_states
@@ -1164,9 +1644,310 @@ def fetch_platform_order_state(
     return dict(row) if row else None
 
 
+def _ticket_scope(identity: Any) -> tuple[str, tuple[Any, ...]] | None:
+    role = {"requester": "customer"}.get(identity.role, identity.role)
+    if role == "customer" and identity.customer_id:
+        return "t.customer_id = ?", (identity.customer_id,)
+    if role == "service":
+        return (
+            "EXISTS (SELECT 1 FROM service_customer_grants g "
+            "WHERE g.tenant_id=t.tenant_id AND g.service_user_id=? "
+            "AND g.customer_id=t.customer_id AND g.is_active=1)",
+            (identity.user_id,),
+        )
+    if role == "approver":
+        return (
+            "t.thread_id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_tasks a "
+            "WHERE a.tenant_id=t.tenant_id AND a.thread_id=t.thread_id "
+            "AND a.approver_id=? AND a.status IN ('pending','approved','approved_demo','rejected'))",
+            (identity.user_id,),
+        )
+    return None
+
+
+def create_support_ticket(
+    database_path: Path,
+    identity: Any,
+    *,
+    subject: str,
+    first_message: str | None = None,
+    customer_id: str | None = None,
+) -> dict[str, Any]:
+    """Create a Ticket only for the authenticated customer's or service grant's scope."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.create_support_ticket(
+            identity, subject=subject, first_message=first_message, customer_id=customer_id
+        )
+    role = {"requester": "customer"}.get(identity.role, identity.role)
+    if role == "customer":
+        if customer_id not in (None, identity.customer_id) or not identity.customer_id:
+            raise PermissionError("Customer can only create a ticket for themselves")
+        resolved_customer = identity.customer_id
+    elif role == "service" and customer_id:
+        resolved_customer = customer_id
+    else:
+        raise PermissionError("This role cannot create support tickets")
+
+    ticket_id = uuid4().hex
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            membership = connection.execute(
+                "SELECT role, is_active FROM tenant_users WHERE tenant_id=? AND user_id=?",
+                (identity.tenant_id, identity.user_id),
+            ).fetchone()
+            if not membership or not membership["is_active"] or membership["role"] != role:
+                raise PermissionError("Active tenant membership required")
+            if role == "service" and connection.execute(
+                """SELECT 1 FROM service_customer_grants WHERE tenant_id=?
+                   AND service_user_id=? AND customer_id=? AND is_active=1""",
+                (identity.tenant_id, identity.user_id, resolved_customer),
+            ).fetchone() is None:
+                raise PermissionError("Customer access grant required")
+            if connection.execute(
+                "SELECT 1 FROM customers WHERE tenant_id=? AND customer_id=? AND is_active=1",
+                (identity.tenant_id, resolved_customer),
+            ).fetchone() is None:
+                raise LookupError("Customer not found")
+            connection.execute(
+                """INSERT INTO support_tickets
+                   (ticket_id, tenant_id, customer_id, order_source, subject, status,
+                    priority, created_at, updated_at)
+                   VALUES (?, ?, ?, 'internal', ?, 'open', 'normal', ?, ?)""",
+                (ticket_id, identity.tenant_id, resolved_customer, subject, now, now),
+            )
+            if first_message:
+                connection.execute(
+                    """INSERT INTO ticket_messages
+                       (message_id, tenant_id, ticket_id, sender_id, sender_role, content, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (uuid4().hex, identity.tenant_id, ticket_id, identity.user_id, role,
+                     first_message, now),
+                )
+            row = connection.execute(
+                "SELECT * FROM support_tickets WHERE tenant_id=? AND ticket_id=?",
+                (identity.tenant_id, ticket_id),
+            ).fetchone()
+    return dict(row)
+
+
+def list_support_tickets(
+    database_path: Path, identity: Any, *, status: str | None = None, limit: int = 50
+) -> list[dict[str, Any]]:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.list_support_tickets(identity, status=status, limit=limit)
+    scope = _ticket_scope(identity)
+    if scope is None:
+        raise PermissionError("This role cannot list support tickets")
+    clause, values = scope
+    query = "SELECT t.* FROM support_tickets t WHERE t.tenant_id=? AND " + clause
+    params: list[Any] = [identity.tenant_id, *values]
+    if status:
+        query += " AND t.status=?"
+        params.append(status)
+    query += " ORDER BY t.updated_at DESC LIMIT ?"
+    params.append(max(1, min(limit, 100)))
+    with closing(connect(database_path)) as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def fetch_support_ticket(
+    database_path: Path, ticket_id: str, identity: Any
+) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_support_ticket(ticket_id, identity)
+    scope = _ticket_scope(identity)
+    if scope is None:
+        return None
+    clause, values = scope
+    with closing(connect(database_path)) as connection:
+        row = connection.execute(
+            "SELECT t.* FROM support_tickets t WHERE t.tenant_id=? AND t.ticket_id=? AND " + clause,
+            (identity.tenant_id, ticket_id, *values),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["messages"] = [
+            dict(message) for message in connection.execute(
+                """SELECT message_id, sender_id, sender_role, content, run_id, created_at
+                   FROM ticket_messages WHERE tenant_id=? AND ticket_id=?
+                   ORDER BY created_at, message_id""",
+                (identity.tenant_id, ticket_id),
+            ).fetchall()
+        ]
+    return result
+
+
+def bind_support_ticket_thread(
+    database_path: Path, ticket_id: str, identity: Any, thread_id: str
+) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.bind_support_ticket_thread(ticket_id, identity, thread_id)
+    scope = _ticket_scope(identity)
+    if scope is None or identity.role not in {"customer", "requester", "service"}:
+        return False
+    clause, values = scope
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            cursor = connection.execute(
+                """UPDATE support_tickets AS t SET thread_id=COALESCE(thread_id, ?), updated_at=?
+                   WHERE tenant_id=? AND ticket_id=? AND """ + clause +
+                " AND (thread_id IS NULL OR thread_id=?)",
+                (thread_id, now, identity.tenant_id, ticket_id, *values, thread_id),
+            )
+    return cursor.rowcount == 1
+
+
+def append_support_ticket_message(
+    database_path: Path, ticket_id: str, identity: Any, *, content: str, run_id: str | None = None,
+) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.append_support_ticket_message(
+            ticket_id, identity, content=content, run_id=run_id
+        )
+    scope = _ticket_scope(identity)
+    role = {"requester": "customer"}.get(identity.role, identity.role)
+    if scope is None or role not in {"customer", "service"}:
+        return False
+    clause, values = scope
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            row = connection.execute(
+                "SELECT t.status FROM support_tickets t WHERE t.tenant_id=? AND t.ticket_id=? AND " + clause,
+                (identity.tenant_id, ticket_id, *values),
+            ).fetchone()
+            if row is None or row["status"] in {"resolved", "closed"}:
+                return False
+            connection.execute(
+                """INSERT INTO ticket_messages
+                   (message_id, tenant_id, ticket_id, sender_id, sender_role, content, run_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (uuid4().hex, identity.tenant_id, ticket_id, identity.user_id, role,
+                 content, run_id, now),
+            )
+            connection.execute(
+                "UPDATE support_tickets SET updated_at=? WHERE tenant_id=? AND ticket_id=?",
+                (now, identity.tenant_id, ticket_id),
+            )
+    return True
+
+
+def append_agent_ticket_message(
+    database_path: Path, ticket_id: str, tenant_id: str, *, content: str,
+    thread_id: str, run_id: str,
+) -> bool:
+    """Trusted graph callback; tenant and Thread are supplied by authenticated request flow."""
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.append_agent_ticket_message(
+            ticket_id, tenant_id, content=content, thread_id=thread_id, run_id=run_id
+        )
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            ticket = connection.execute(
+                "SELECT 1 FROM support_tickets WHERE tenant_id=? AND ticket_id=? AND thread_id=?",
+                (tenant_id, ticket_id, thread_id),
+            ).fetchone()
+            if ticket is None:
+                return False
+            connection.execute(
+                """INSERT INTO ticket_messages
+                   (message_id, tenant_id, ticket_id, sender_role, content, run_id, created_at)
+                   VALUES (?, ?, ?, 'agent', ?, ?, ?)""",
+                (uuid4().hex, tenant_id, ticket_id, content, run_id, now),
+            )
+            connection.execute(
+                "UPDATE support_tickets SET updated_at=? WHERE tenant_id=? AND ticket_id=?",
+                (now, tenant_id, ticket_id),
+            )
+    return True
+
+
+def set_agent_support_ticket_status(
+    database_path: Path, ticket_id: str, tenant_id: str, thread_id: str, status: str
+) -> bool:
+    """Trusted graph/approval callback for the two agent-controlled wait states."""
+    if status not in {"waiting_approval", "in_progress"}:
+        raise ValueError("invalid agent Ticket status")
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.set_agent_support_ticket_status(
+            ticket_id, tenant_id, thread_id, status
+        )
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            cursor = connection.execute(
+                """UPDATE support_tickets SET status=?, updated_at=?
+                   WHERE tenant_id=? AND ticket_id=? AND thread_id=?
+                     AND status IN ('open','in_progress','waiting_approval')""",
+                (status, now, tenant_id, ticket_id, thread_id),
+            )
+    return cursor.rowcount == 1
+
+
+def update_support_ticket_status(
+    database_path: Path, ticket_id: str, identity: Any, status: str
+) -> bool:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.update_support_ticket_status(ticket_id, identity, status)
+    transitions = {
+        "open": {"in_progress", "waiting_customer", "waiting_approval", "resolved", "closed"},
+        "in_progress": {"waiting_customer", "waiting_approval", "resolved", "closed"},
+        "waiting_customer": {"in_progress", "resolved", "closed"},
+        "waiting_approval": {"in_progress", "resolved", "closed"},
+        "resolved": {"open"},
+        "closed": set(),
+    }
+    role = {"requester": "customer"}.get(identity.role, identity.role)
+    if role != "service" or status not in transitions:
+        return False
+    scope = _ticket_scope(identity)
+    if scope is None:
+        return False
+    clause, values = scope
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(connect(database_path)) as connection:
+        with connection:
+            row = connection.execute(
+                "SELECT t.status FROM support_tickets t WHERE t.tenant_id=? AND t.ticket_id=? AND " + clause,
+                (identity.tenant_id, ticket_id, *values),
+            ).fetchone()
+            if row is None or status not in transitions.get(row["status"], set()):
+                return False
+            cursor = connection.execute(
+                "UPDATE support_tickets SET status=?, updated_at=? WHERE tenant_id=? AND ticket_id=? AND status=?",
+                (status, now, identity.tenant_id, ticket_id, row["status"]),
+            )
+    return cursor.rowcount == 1
+
+
 def fetch_webhook_event(
     database_path: Path, event_id: str, tenant_id: str, store_id: str
 ) -> dict[str, Any] | None:
+    if _use_postgres():
+        from support_agent import postgres_db
+
+        return postgres_db.fetch_webhook_event(event_id, tenant_id, store_id)
     with closing(connect(database_path)) as connection:
         row = connection.execute(
             """SELECT * FROM webhook_events
