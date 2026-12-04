@@ -1018,3 +1018,4 @@
 - 补文档：`docs/api_reference_v2_1.md` 新增 `GET /tickets/{ticket_id}/runs` 表格行与「四态 + 三个布尔」小节（`checked=false` 不等于核对通过、客服视角 `resolvable=true`+`openable=false` 是正确结果、`message_count=2` 只对应一条 run）；披露段从「两处」改为「三处」并写明归因规则与「第」字缺陷；`docs/phase2_scope.md` 的 P2.3 从「下一个候选」改为完成；README 加一句指路。
 - 真机复核 P2.3 四态（同一工单）：客户 `checked/resolvable/openable` 全 true、`linked=2`、`runs=1`；客服 `openable=false`、`foreign_run=2`、`runs=[]`；导入语料 `TKT-DEMO-0001` 为 `checked=false`、`unlinked=4`。
 - 未 push：本轮 22:00 前后网络又进入「5.0 秒整」瞬断（代理存活、7897 在听，但 github 000 @5.0s、直连 pypi 5.03s 失败），按既定规则未改任何代理配置，提交留本地待补推。
+- **22:40 更正**：上面「未 push」只对 22:00–22:20 的瞬断窗口成立。网络恢复后（代理 200 / 0.83s）已推送（`8823c8a..8e33164`），GitHub Actions run #71 在 `8e33164` 上 **success**。诊断照旧：那类「5.0 秒整」的失败是瞬断特征，等节点恢复即可，不要在此期间去动代理配置。
