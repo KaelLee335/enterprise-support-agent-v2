@@ -971,3 +971,16 @@
 - 验证：`tests/test_dry_run_chat.py` 3 项（dry_run 返回 planned 且 `approval_tasks` 行数不变；同一问题默认路径仍是 `pending` 并创建 1 行；dry_run 之后线程可继续且不残留审批）；全量 **314 passed / 81.1s**。镜像在 WSL 重建并 `up -d`，8000 healthy。
 - 真机：`POST /chat {"question":"帮我提交订单1001的退款申请","dry_run":true}` → `intent=approval_required`、`approval_status=dry_run_planned`、`pending_action={action: refund_review, order_id: 1001, order_status: 已完成, demo_only: true}`、`action_id=null`，答复明说"本次未创建审批请求"。
 - 边界：**不开启 C 的 adapter 放行**。12 条案例的期望写的是"退款已执行/工单已创建"，先放行只会把 12 条"跳过"变成 12 条"失败"，那是基准重设计，得连同期望一起改。
+
+## 2026-12-04 20:25 — P2.2 票据运营指标（指标口径先写死，再实现）
+
+- 交付：`GET /tickets/metrics` 返回 `generated_at` / `total` / `by_status` / `open_age` / `first_response`。聚合在 `src/support_agent/ticket_metrics.py`（纯函数，时钟注入，可离线测），`db.ticket_metrics` 与 `postgres_db.ticket_metrics` 只负责按身份取行；两者共用与 `list_support_tickets` 完全相同的 scope 子句，指标不可能统计到调用方打不开的工单。工作台工单页顶部加四张卡片。
+- 三个容易实现错的点，用测试钉住：
+  - `resolved` / `closed` **不进**未结时长的分母（否则"未结时长"会随历史关闭单增长）。
+  - **未回复的工单只计数、不进首响均值**：把 0 混进平均，会让积压越多、均值越好看的荒谬结论。
+  - 有回应但没有客户消息（或回应早于客户消息）记为 `unmeasurable`，同样不进均值；`created_at` 在未来按 0 处理，不产生负时长。
+- 路由顺序是个真坑：`/tickets/metrics` 必须注册在 `/tickets/{ticket_id}` 之前，否则 `metrics` 被当成工单号，所有调用 404。已加专门的测试（`test_endpoint_is_not_shadowed_by_the_ticket_detail_route`）。
+- 验证：新增 11 项测试，全量 **325 passed / 47.9s**（311 → 325 多出的 3 项来自工作区里另一位 agent 正在写的 `tests/test_dry_run_chat.py`，不是本轮改动）。前端 `vite build` 通过。镜像在 WSL 用 `docker compose build support-agent` 重建并 `up -d --force-recreate support-agent`，8000 healthy。
+- 真机核对（演示库，8 条导入票据）：客户 A `total=3`、`open_age.count=1`、`first_response.answered=3`、首响均值 480s；客服身份 `total=6`、`open_age.count=3`、均值 25960s；无 token → 401；`/openapi.json` 含该路径。
+- **工作区里有一批不是我改的文件**：`agent/nodes.py`、`agent/state.py`、`tests/test_dry_run_chat.py`，实现的是 plan-only `dry_run` 通道（正是评测项目 P5e 需要的前置能力）。我没有提交也没有回退它们；也因此提醒一句——刚才重建的镜像里**包含这些未提交的代码**，而 git 里没有，谁要继续动这条线先 `git status` 看清再 build。
+- **20:50 追加（并发写入）**：提交时发现另一 agent 已在同一工作区并行完成 P2.2——`src/support_agent/ticket_metrics.py`（`GET /tickets/metrics`：状态分布、未结时长、首响时长）、`tests/test_ticket_metrics.py`（11 项）、`db.py` / `postgres_db.py` 的聚合查询、`TicketsPage.vue` 四张卡片，并同步改了 `task_plan.md` / `docs/phase2_scope.md` / README。`git add -A` 把它们一起收进了 dry_run 的提交，已 `--amend` 改写说明，注明两件事共用文件、并行产生。含并发代码的全量回归 **325 passed / 79.5s**。教训重复了一遍：这个仓库有第二个写者，提交前必须看 `git status` 的文件清单，`add -A` 会替别人签字。
