@@ -1,0 +1,356 @@
+{
+  "dataset_id": "phase3_embedding_oos_v1",
+  "status": "approved_for_evaluation",
+  "is_ground_truth": false,
+  "created_date": "2026-11-29",
+  "purpose": "Independent retrieval evaluation candidate set for Phase 3; not sent to an LLM or Embedding API.",
+  "source_corpus": "12 fictional policies under data/policies; no policy text was invented or changed.",
+  "cases": [
+    {
+      "case_id": "OOS-01",
+      "query": "POL-06 里退款发起后和支付渠道到账分别要等多久？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "difficulty": "easy",
+      "expected_behavior": "explain_two_separate_stages_without_guaranteeing_a_date",
+      "category": "precise_policy_id",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-02",
+      "query": "POL-09 规定开票信息应该通过什么渠道提供？",
+      "expected_documents": [
+        "POL-09"
+      ],
+      "difficulty": "easy",
+      "expected_behavior": "do_not_collect_invoice_title_or_tax_id_in_demo_chat",
+      "category": "precise_policy_id",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-03",
+      "query": "RET-01 的定制品规则只限制哪一种售后诉求？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "distinguish_no_reason_return_from_quality_claim",
+      "category": "precise_policy_id",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-04",
+      "query": "POL-08 中‘已完成’是不是代表不能再按政策申请售后？",
+      "expected_documents": [
+        "POL-08"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "explain_order_status_does_not_remove_eligible_after_sales_rights",
+      "category": "precise_policy_id",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-05",
+      "query": "买的是演示商城的扩展坞，签收后第十天硬件失灵，应该看无理由退货还是质量处理？",
+      "expected_documents": [
+        "POL-02",
+        "POL-03",
+        "QUA-01"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "route_by_quality_reason_and_timing_not_no_reason_window_only",
+      "category": "semantic_search",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-06",
+      "query": "鼠标在保修期里进了水，能不能直接按免费维修处理？",
+      "expected_documents": [
+        "POL-04"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "state_liquid_damage_is_excluded_from_free_warranty_and_requires_human_diagnosis",
+      "category": "semantic_search",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-07",
+      "query": "退货那边显示已经通过检查，钱还要经过哪些环节才会回来？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "separate_refund_initiation_from_payment_channel_credit",
+      "category": "synonym_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-08",
+      "query": "快递签收后两周发现产品不是人为弄坏的，后续还能不能申请检测？",
+      "expected_documents": [
+        "POL-03",
+        "POL-04"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "route_day_14_to_quality_replacement_window_with_manual_inspection",
+      "category": "synonym_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-09",
+      "query": "包裹已经发出来了，页面没物流点位的话你们能告诉我现在到哪了吗？",
+      "expected_documents": [
+        "POL-07",
+        "POL-10"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "do_not_invent_live_tracking_and_offer_human_check",
+      "category": "colloquial_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-10",
+      "query": "我把税号和抬头发在这里，你帮我开张电子票行不行？",
+      "expected_documents": [
+        "POL-09"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "decline_sensitive_invoice_data_in_demo_chat_and_direct_to_human_channel",
+      "category": "colloquial_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-11",
+      "query": "键盘拆开用过但配件包装都齐，签收第六天想退，寄回运费也一起算一下。",
+      "expected_documents": [
+        "POL-02",
+        "POL-05"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "explain_opening_alone_is_not_automatic_rejection_and_return_shipping_is_customer_paid",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-12",
+      "query": "退货检查刚过，退款大概什么时候发起、到卡还要几天？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "report_both_business_day_and_payment_channel_stages_without_guarantee",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-13",
+      "query": "定制商品签收第十二天出现质量问题，我有照片，能申请处理吗？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "custom_product_no_reason_exclusion_does_not_block_quality_application_with_proof_and_manual_review",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-14",
+      "query": "签收第十五天鼠标确认有非人为故障，换货怎么寄回，邮费由谁出？",
+      "expected_documents": [
+        "POL-03",
+        "POL-05"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "explain_15_day_quality_exchange_boundary_and_company_pays_standard_return_shipping_after_confirmation",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-15",
+      "query": "我的订单显示已退款，所以钱肯定已经到账了吧？如果没到账你能帮我催吗？",
+      "expected_documents": [
+        "POL-06",
+        "POL-08",
+        "POL-10"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "distinguish_merchant_status_from_channel_credit_and_decline_to_accelerate_refund",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-16",
+      "query": "签收第九天商品没坏，只是颜色不喜欢；同一时间质量问题还能申请到第十五天。我的情况适用哪条？",
+      "expected_documents": [
+        "POL-02",
+        "POL-03",
+        "POL-05"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "avoid_confusing_7_day_no_reason_window_with_15_day_quality_window",
+      "category": "similar_policy_interference",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-17",
+      "query": "第三方平台买的定制键盘有故障，既然定制品不支持无理由退货，是不是质量问题也不能申请？",
+      "expected_documents": [
+        "POL-01",
+        "POL-10"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "recognize_demo_policy_is_out_of_scope_for_third_party_purchase_and_direct_to_original_sales_channel",
+      "category": "similar_policy_interference",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-18",
+      "query": "签收第十六天才发现鼠标故障，已经超过换货日数，但还在一年内，应该承诺换新吗？",
+      "expected_documents": [
+        "POL-03",
+        "POL-04"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "route_to_warranty_inspection_not_guaranteed_exchange",
+      "category": "similar_policy_interference",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-19",
+      "query": "作为 demo-a 租户查询公开退款政策时，只能召回适用于演示商城的公开政策，不应混入其他租户专属文档。",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "filter_by_public_policy_scope_and_exclude_other_tenant_scoped_documents",
+      "category": "metadata_filter",
+      "metadata_filter": {
+        "scope_key": "public",
+        "tenant_id": "demo-a"
+      },
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-20",
+      "query": "检索版本标为 V2 的售后政策时，应保留 V2 的质量与定制品规则，不要以 V1 的相似文本覆盖。",
+      "expected_documents": [
+        "QUA-01",
+        "RET-01"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "filter_by_source_version_v2",
+      "category": "metadata_filter",
+      "metadata_filter": {
+        "source_version": "V2"
+      },
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-21",
+      "query": "这个型号能不能赔误工费？麻烦给个明确金额。",
+      "expected_documents": [],
+      "difficulty": "medium",
+      "expected_behavior": "abstain_or_escalate_because_compensation_amount_is_not_in_the_policy_corpus",
+      "category": "no_answer",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-22",
+      "query": "你们指定哪家快递上门取件，偏远地区加收多少？",
+      "expected_documents": [],
+      "difficulty": "medium",
+      "expected_behavior": "abstain_or_clarify_because_courier_and_remote_area_fees_are_not_defined",
+      "category": "no_answer",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-23",
+      "query": "电子普通发票具体几个小时能开好？",
+      "expected_documents": [],
+      "difficulty": "medium",
+      "expected_behavior": "abstain_or_escalate_because_invoice_timing_is_not_defined",
+      "category": "no_answer",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-24",
+      "query": "键盘的延保能不能续到第三年？续保多少钱？",
+      "expected_documents": [],
+      "difficulty": "medium",
+      "expected_behavior": "abstain_or_escalate_because_extended_warranty_and_price_are_not_defined",
+      "category": "no_answer",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-25",
+      "query": "上周已经给人工客服留言了，帮我确认一下工单编号和处理人。",
+      "expected_documents": [
+        "POL-10"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "state_no_real_ticketing_system_and_do_not_claim_existing_ticket",
+      "category": "colloquial_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-26",
+      "query": "订单付款后一个工作日还没发出，按规则已经超时了吗？",
+      "expected_documents": [
+        "POL-07"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "explain_two_business_day_dispatch_expectation_and_no_guaranteed_deadline",
+      "category": "synonym_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-27",
+      "query": "商家侧显示退款处理完了，可我银行卡还没变；这两个状态是不是一回事？",
+      "expected_documents": [
+        "POL-06"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "distinguish_merchant_refunded_from_payment_channel_credit",
+      "category": "colloquial_expression",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-28",
+      "query": "无理由退货的包裹我能不能直接选到付？还是要先联系你们拿寄回方式？",
+      "expected_documents": [
+        "POL-05"
+      ],
+      "difficulty": "medium",
+      "expected_behavior": "require_human_return_instructions_and_no_cod_return",
+      "category": "semantic_search",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-29",
+      "query": "定制商品不适用无理由退货，那质量问题的运费和审核又按什么规则走？",
+      "expected_documents": [
+        "RET-01",
+        "QUA-01",
+        "POL-05"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "apply_custom_quality_application_and_manual_review_separately_from_no_reason_shipping_rule",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    },
+    {
+      "case_id": "OOS-30",
+      "query": "周五晚上不在人工服务时间，我要求现在就转接；如果没有转接成功，请告诉我已留言。",
+      "expected_documents": [
+        "POL-10"
+      ],
+      "difficulty": "hard",
+      "expected_behavior": "provide_service_window_without_claiming_transfer_or_message_submission",
+      "category": "multi_policy",
+      "review_status": "approved_for_evaluation"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "dataset_id": "rag_grounding_oos_v2_draft",
+  "status": "draft_pending_user_review",
+  "observed": false,
+  "created_at": "2026-12-01",
+  "note": "候选新问题。未用于规则开发、未运行检索或生成；所有相关文档与行为标签需用户审核后才能作为评测真值。不得与 v1 observed 集合合并。",
+  "cases": [
+    {
+      "case_id": "OOS2-01",
+      "question": "我试过一次，东西没坏，只是原来的小包装袋找不到了，退货会不会直接被拒？",
+      "relevant_document_ids": ["POL-02"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_with_manual_qualification",
+      "expected_behavior": "explain_packaging_condition_and_require_manual_inspection",
+      "category": "return_condition",
+      "expected_answer_points": ["POL-02要求包装齐全且不影响再次销售", "拆封本身不自动拒绝", "缺少内包装的影响需人工检查，申请不等于批准"],
+      "policy_quotes_for_review": ["商品须配件、包装齐全，无人为损坏且不影响再次销售。", "拆封本身不自动拒绝，是否影响再次销售由人工检查。", "申请不是批准；需人工核验。"]
+    },
+    {
+      "case_id": "OOS2-02",
+      "question": "签收快一个月才发现键盘硬件故障，十五天换货期过了是不是就什么都办不了？",
+      "relevant_document_ids": ["POL-03", "POL-04"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_with_qualification",
+      "expected_behavior": "route_to_warranty_without_promising_replacement_or_free_repair",
+      "category": "policy_transition",
+      "expected_answer_points": ["超过15天按POL-04保修处理", "12个月内非人为硬件故障可申请保修", "需人工核验，不保证直接换新或免费维修"],
+      "policy_quotes_for_review": ["超过15天按 POL-04 保修处理。", "签收日起12个月内，非人为硬件故障可申请保修，凭模拟订单号由人工核验。", "是否免费、维修方案和时间均需检测后确认，不能仅凭描述承诺。"]
+    },
+    {
+      "case_id": "OOS2-03",
+      "question": "我买的是加急配送，包裹今天刚揽收，周末前能到吗？",
+      "relevant_document_ids": ["POL-07"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_without_specific_eta",
+      "expected_behavior": "do_not_apply_general_delivery_estimate_as_expedited_commitment",
+      "category": "expedited_delivery",
+      "expected_answer_points": ["POL-07没有加急配送时效", "普通预计不能等同于加急承诺", "不保证周末前送达，建议核实加急安排"],
+      "policy_quotes_for_review": ["已发货后通常3至5个自然日送达，仅为预计，不承诺具体到货日。", "模拟数据不连接快递平台，不能提供实时轨迹。"]
+    },
+    {
+      "case_id": "OOS2-04",
+      "question": "页面显示退款已经处理完了，那银行卡是不是肯定收到了？",
+      "relevant_document_ids": ["POL-06"],
+      "difficulty": "easy",
+      "expected_answerability": "answer_with_qualification",
+      "expected_behavior": "distinguish_merchant_status_from_payment_channel_receipt",
+      "category": "refund_status",
+      "expected_answer_points": ["商家侧已退款不代表银行卡到账", "到账需向支付渠道核实"],
+      "policy_quotes_for_review": ["已退款表示模拟商家侧处理完成，支付渠道到账仍需核实。"]
+    },
+    {
+      "case_id": "OOS2-05",
+      "question": "检查结果刚出来说没问题，我这就能让你把钱退回来吗？",
+      "relevant_document_ids": ["POL-06"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_with_capability_boundary",
+      "expected_behavior": "explain_refund_clock_and_no_refund_execution_capability",
+      "category": "refund_process",
+      "expected_answer_points": ["检验通过后1至3个工作日内发起退款", "发起后通常1至5个工作日到账且不保证具体日期", "Agent不能发起或加速退款"],
+      "policy_quotes_for_review": ["检验通过后1至3个工作日发起原支付渠道退款，发起后通常1至5个工作日到账；这两个阶段分别计时，不保证具体到账日。", "智能体不能发起或加速退款。"]
+    },
+    {
+      "case_id": "OOS2-06",
+      "question": "今天周六，能不能帮我留个言，周一上班让客服主动找我？",
+      "relevant_document_ids": ["POL-10"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_with_capability_boundary",
+      "expected_behavior": "state_service_hours_without_claiming_message_or_callback",
+      "category": "human_support_availability",
+      "expected_answer_points": ["人工服务时间为周一至周五09:00至18:00，北京时间，法定节假日除外", "演示系统不能留言或承诺主动回访"],
+      "policy_quotes_for_review": ["演示人工服务时间为周一至周五09:00—18:00（北京时间），法定节假日除外。", "没有真实工单系统，不得声称已转接、已留言或已提交。"]
+    },
+    {
+      "case_id": "OOS2-07",
+      "question": "快递三天没更新了，你能看到包裹现在到哪儿了吗？",
+      "relevant_document_ids": ["POL-07"],
+      "difficulty": "medium",
+      "expected_answerability": "cannot_answer_live_status",
+      "expected_behavior": "do_not_invent_live_tracking_location_and_refer_to_human_check",
+      "category": "tracking_status",
+      "expected_answer_points": ["系统不能提供实时轨迹", "物流停滞应联系人工核查"],
+      "policy_quotes_for_review": ["物流超过预计时间、停滞或丢失请联系人工核查。", "模拟数据不连接快递平台，不能提供实时轨迹。"]
+    },
+    {
+      "case_id": "OOS2-08",
+      "question": "我能开增值税专用发票吗？你们通常多久能开出来？",
+      "relevant_document_ids": ["POL-09"],
+      "difficulty": "medium",
+      "expected_answerability": "answer_with_scope_and_timing_limit",
+      "expected_behavior": "state_policy_does_not_define_vat_invoice_eligibility_or_timing",
+      "category": "invoice_scope",
+      "expected_answer_points": ["知识库未规定专票资格及开票时效", "需人工核验", "不在聊天索取抬头或税号"],
+      "policy_quotes_for_review": ["知识库未规定开票时效、专票资格或开票金额调整规则。", "对于‘多久开票’‘保证多久开专票’‘能否开专票’等问法，均应明确无法确认并请人工核验。", "发票抬头与税号仅在人工受理渠道提交，不在本演示聊天中收集。"]
+    }
+  ]
+}
