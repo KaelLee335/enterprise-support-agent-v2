@@ -853,3 +853,10 @@
   - `docs/COMMIT_PLAN.md`：把 30 项修改 + 95 项未跟踪拆成 10 个按依赖排序的提交，并建议先补 `data/*.db.bak-*`、`data/*.dump` 忽略规则，避免 db 备份进入历史。
 - 未重做（`NEXT_ACTION.md` 明确要求）：镜像重建、`verify_phase6.sh` / `verify_v21.sh`。
 - 阻塞在用户侧：批准提交分组并授权 commit、push 后触发远端 CI、Phase 1 验收结论。未 commit / 未 push。
+
+## 2026-12-04 — 执行提交计划（本地 11 个提交，未 push）
+
+- 用户确认「同意，无风险的要求由代理裁判」后，按 `docs/COMMIT_PLAN.md` 把工作区拆成 10 个提交，另加 1 个验收记录提交：`c9f020d` 忽略规则 → `be643d2` 数据层 → `ddbc4a1` 测试隔离 → `6feec01` API → `ca7aabe` Agent 图 → `b0556b3` RAG 与评估 → `abcb589` 前端 → `ba3b75d` 镜像/compose/CI → `46df734` 文档 → `4dd1db2` 报告产物 → `803bf7c` Phase 1 验收记录。
+- 提交前先在 `.gitignore` 补 `data/*.db.bak-*`、`data/*.dump`，因此三个 `support_agent.db.bak-*` 与 `esa25_pre_phase2_ticket_20261130_v2.dump` 均未入库（`git ls-files` 复核无非源码 db/dump）。
+- 提交后 `git status --porcelain` 为空；`243 passed` 在提交前后一致（仅换行符元数据变化，无代码改动）。
+- 未执行 push：远端推送属对外动作，等用户明确授权后再做。Phase 1 已在 `task_plan.md` 标记验收通过；Phase 2 未启动，需先确认范围（SQLite 导入仍需只读盘点 + dry-run + 批准）。
