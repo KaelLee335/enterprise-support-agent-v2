@@ -486,6 +486,37 @@ def _last_order_from_conversation(state: dict[str, Any]) -> dict[str, Any] | Non
     return None
 
 
+def _previous_assistant_answer(state: dict[str, Any]) -> str:
+    """Return the answer the customer read on the immediately previous turn.
+
+    The deterministic notes are prepended to every turn, which is right for a message
+    that must stand alone — but on a conversation where both turns are about the same
+    order they came out verbatim twice, and a reader (human or judge) sees one sentence
+    repeated. Only the previous assistant message counts: an older turn may have been
+    scrolled past long ago.
+    """
+    for entry in reversed(state.get("conversation") or []):
+        if not isinstance(entry, dict) or entry.get("role") != "assistant":
+            continue
+        data = entry.get("data") or {}
+        return str(data.get("answer") or entry.get("content") or "")
+    return ""
+
+
+def _drop_notes_already_told(notes: list[str], previous_answer: str) -> list[str]:
+    """Drop a computed sentence only when it is character-for-character the one just shown.
+
+    Identical wording means identical numbers and identical verdict — nothing new to say.
+    If the window, the day count or the order changed, the text changes too, so the note
+    survives. This is deliberately not "drop notes that look similar": a reworded note is
+    a different claim.
+    """
+    if not previous_answer:
+        return notes
+    shown = previous_answer.replace(" ", "")
+    return [note for note in notes if note.replace(" ", "") not in shown]
+
+
 def retrieve_policy(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     # Eligibility windows are arithmetic; compute them before generation so the answer
@@ -634,6 +665,10 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
         describe_outcome_boundary(assessment, question, result.answer),
     ]
     notes = [note for note in notes if note]
+    # Multi-turn: a sentence the customer read one message ago is not repeated. The
+    # fallback path above keeps every note on purpose — there the model's prose is thrown
+    # away, so a dropped note would leave that one message with no verdict at all.
+    notes = _drop_notes_already_told(notes, _previous_assistant_answer(state))
     answer = "\n\n".join([*notes, result.answer]) if notes else result.answer
     return {
         "answer": answer,
