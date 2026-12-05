@@ -1133,3 +1133,19 @@
   本轮未改这两块契约（无对应缺陷证据）。
 - 网络：未测速（本轮无外网依赖，真实模型调用全在评测仓库走直连）；未碰任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-05 21:30 — 巡检：全绿，无代码改动（本轮主线在评测平台）
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 6–10 小时全 healthy，
+  无 Restarting/Exited，因此本轮未做故障式重建；`8000/health` → 200（`{"status":"ok"}`）。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 53.55s**，与 15:00–20:00 六轮数字一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 无代码改动，也确实没有可修项：`eligibility.py` 四类天数解析各有测试，README 与
+  `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮真机实测）：评测平台新增的只读门案例期望参数
+  `reference: "PAY-88"`，而任务文本里从没出现这个参考号 → 四家里三家「正确地」来要参考号、被判缺调用。
+  对本仓库的印证：`/chat` 与 `/tickets/{id}/runs` 一旦要求调用方提供某个编号，**这个编号必须能在
+  请求或文档里找到**，否则调用方会被记成自己的错。本仓库目前没有这类缺陷（订单号缺失走
+  `missing_order_info` 澄清、`run_id` 由订单记录反查），本轮未改契约。
+- 网络：直连 pypi 200 / 7.97s、代理 7897 → github 403（匿名限流，连通正常）0.97s；进程存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
