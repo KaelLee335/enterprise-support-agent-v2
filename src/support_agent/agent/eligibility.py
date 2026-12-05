@@ -315,6 +315,18 @@ def _states_window_closed(folded: str) -> bool:
     return any(marker in folded for marker in ("超过", "超出", "已过", "超期", "窗口外"))
 
 
+def _states_escalation(folded: str) -> bool:
+    """Does the answer send the customer to a human, or just mention human review?
+
+    "由人工审核" is part of the normal claim flow and appears in answers that go on to
+    invite a submission the closed window does not allow (live run 2026-12-05:
+    "您可以尝试提交质量问题售后申请，但需要提供凭证并由人工审核"). Treating that as the
+    escalation suppressed the correction and left the advice unchallenged. Escalation means
+    the customer is told to contact someone, not that a reviewer exists.
+    """
+    return any(marker in folded for marker in ("联系人工", "转人工", "人工客服", "人工专员", "人工处理"))
+
+
 def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     """A sentence for a closed quality window that the answer failed to mention.
 
@@ -337,7 +349,7 @@ def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     # window, ask a human". Suppressing it merely because the prose says "15天" dropped
     # the escalation on an answer that only said "超出15天窗口，看看保修政策" (live run,
     # DeepSeek-V3.2 2026-12-05), leaving a customer with a closed channel and nowhere to go.
-    if "15" in folded and _states_window_closed(folded) and "人工" in folded:
+    if "15" in folded and _states_window_closed(folded) and _states_escalation(folded):
         return ""
     return (
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日已超过 15 日质量售后窗口；"

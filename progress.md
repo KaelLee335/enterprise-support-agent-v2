@@ -1039,3 +1039,13 @@
 - 验证：定向 24 passed；全量 **363 → 387 passed / 48.76s**，无回归。镜像在 WSL `docker compose build support-agent` 重建（历史教训：不能用 `docker build -t project2-support-agent:latest`，那个 tag 与 compose 实际使用的 `project_2-support-agent` 不是同一个），`up -d` 后 8000 healthy。容器内 `PYTHONPATH=/app/src` 复核 `签收第十二天 → 12`、`签收第三十天 → days=30 / quality_within=False`；真实 `POST /chat` 端到端返回 `days_since_received=12`、`days_source=question.stated_days`、`quality_claim_within_window=True`，答案正确写出「仍在 15 天质量售后窗口内」。
 - **提交归属提示**：本轮编辑期间并发写者用 `git add -A` 把 `eligibility.py` 的中文数字改动一并收进了 `f172f33`（该提交信息只写了政策号误判与披露句收紧，未提及中文数字）。没有改写共享历史——按 20:50 的教训，重写历史的风险高于提交信息不准确；归属以本段为准。配套测试 `tests/test_chinese_numeral_days.py` 由本轮单独提交 `1a67aed`（只 `git add` 这一个文件，不用 `-A`，避免替并发写者签字）；本地提交、未 push（对外动作需授权）。
 - 网络：直连 pypi 10s 超时、代理 7897 → github 200/2.25s，进程存活；本轮无对外下载，未改任何代理配置。
+
+## 2026-12-05 13:00–13:30 — 巡检：多轮披露句去重 + 闭窗抑制条件收紧
+
+- 起因是评测项目 judge 在 `MULTI-INTENT-01` 上抓到的一件事：同一段会话的第 1、2 轮答案各前置了一次**完全相同**的确定性披露句，读起来像重复。句子本身没错，重复是噪音。
+- **改动一（去重）**：`agent/nodes.py` 新增 `_previous_assistant_answer` 与 `_drop_notes_already_told`。只在「上一条 assistant 消息里已经有这句一字不差的话」时丢弃该条 note——同一句话意味着同一个订单、同一个天数、同一个判定，没有新信息可说；天数或窗口一变，句子本身就会变，note 照旧出现。只看**紧邻的上一条** assistant 消息：三轮之前说过的话早已滚出屏幕，该说还得说。**引用校验失败的回退路径不去重**：那条路上模型原文被丢弃，再抽掉 note 会让这条消息只剩一句「未能通过来源编号检查」。
+- **改动二（闭窗抑制门槛）**：`describe_window_gap` 原来的抑制条件是「答案里有 15 + 说了窗口已关 + 出现「人工」」。实测这条门槛把「由人工审核」也算成了已转人工，于是 QUALITY-DAY16-01 那轮答案写着「您可以**尝试提交**质量问题售后申请，但需要提供凭证并由人工审核」时，纠正句被压掉——**签收 16 天还鼓励按 15 日内流程提交**，正是这句披露要防的事。改为 `_states_escalation`：必须出现「联系人工 / 转人工 / 人工客服 / 人工专员 / 人工处理」才算已经告知升级途径。另外补一条口径：只说了「窗口已超出」却从不点出 15 日这个数字的答案，仍然补上政策锚点（`仍然需要告知是哪个窗口关了`）。
+- 验证：新增 `tests/test_multi_turn_notes_dedup.py`（7 项）与 `tests/test_window_gap_escalation.py`（4 项）；全量 **387 → 399 passed / 49.76s**，无回归。镜像 WSL `docker compose build support-agent` + `up -d` 重建，8000 healthy。
+- 真机多轮（新建会话，`dry_run`）：第 1 轮问「订单1001有质量问题，签收30天，能申请售后吗」→ 答案含「您提到签收 30 天…以订单记录为准」（34 天）+「申请不等于批准」；第 2 轮问「我还是想申请质量售后，需要准备什么材料？」→ 只剩「按订单记录，签收 34 日已超过 15 日质量售后窗口…」+ 材料说明，**没有重复第 1 轮的免责句**（相邻轮已说过），两段互不相同。
+- 跨项目影响：`D:\evaluation` 18 条真实运行（7B，dry-run，同数据集 `2bbe211f`）两采样 **17/18 与 16/18**；`ORDINARY-RETURN-01` 两采样一绿一红（否定式措辞，判定为采样波动），`MULTI-TURN-CLARIFICATION-01` 稳定红（自述 10 天 vs 记录 34 天，基准口径冲突，未改数据）。与 12:15 的 p6 证据（16/18）比只有 `ORDINARY-RETURN-01` 变绿，**没有新回归**；`QUALITY-DAY16-01` 在旧样本里红过一次，正是上面门槛缺陷导致的，修复后两个采样都绿。
+- 提交：`8c9bc28`（去重）+ 本轮门槛修复与测试（见 git log）。工作区仅剩本段文档。
