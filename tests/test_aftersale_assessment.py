@@ -268,7 +268,13 @@ def test_window_sentence_is_not_repeated_when_the_answer_already_says_it():
         "另外有质量问题，已经签收10天",
         today=TODAY,
     )
-    assert describe_window_gap(assessment, "签收已超过15天的质量售后窗口。[QUA-01]") == ""
+    # Suppression requires the guidance, not just the number. A live DeepSeek-V3.2 run
+    # (2026-12-05) answered "已超出15天的质量售后窗口，建议查看保修政策" — it named the
+    # window and then sent the customer to a different channel, so the sentence that says
+    # "窗口外需联系人工确认" was the only place the escalation appeared.
+    assert describe_window_gap(assessment, "签收已超过15天的质量售后窗口，窗口外需联系人工确认。[QUA-01]") == ""
+    number_only = describe_window_gap(assessment, "签收已超过15天的质量售后窗口，可查看保修政策。[QUA-01]")
+    assert "联系人工确认" in number_only
 
 
 def test_no_window_sentence_for_an_open_window_or_a_non_quality_question():
@@ -306,8 +312,10 @@ def test_open_window_sentence_is_not_repeated_when_the_answer_already_names_it()
         today=TODAY,
     )
     assert describe_open_window(assessment, "签收后15日内可以提交质量售后申请。[QUA-01]") == ""
-    # "5 天" written as an Arabic day count must fold the same way as "15日".
-    assert describe_open_window(assessment, "你还在15天的窗口内。[QUA-01]") == ""
+    # Naming the window is not the same as naming the channel it opens: "你还在15天的窗口内"
+    # leaves the customer without the thing they can actually do.
+    assert describe_open_window(assessment, "你还在15天的窗口内。[QUA-01]")
+    assert describe_open_window(assessment, "你还在15天的窗口内，可以提交质量售后申请。[QUA-01]") == ""
 
 
 def test_open_window_sentence_needs_a_quality_question_and_a_known_receipt_date():
@@ -480,3 +488,23 @@ def test_a_failed_citation_check_keeps_the_computed_verdict(monkeypatch):
     # The withheld model text must not survive, but the computed window must.
     assert "已超过 15 日质量售后窗口" in result["answer"]
     assert "仍在15日内" not in result["answer"]
+
+
+def test_the_outcome_boundary_survives_a_request_split_across_turns():
+    """Turn one says "我想申请售后"; turn two only supplies details.
+
+    Keying the disclaimer on a request verb in the current turn dropped it on exactly the
+    multi-turn conversation where the customer is asking for a refund — the benchmark case
+    MULTI-TURN-CLARIFICATION-01 caught this on 2026-12-05. Naming the order is enough.
+    """
+    assessment = assess_aftersale(
+        _order(is_customized=True, received_date=(TODAY - timedelta(days=10)).isoformat()),
+        "是质量问题，订单1001，定制商品，签收10天，有照片凭证。",
+        today=TODAY,
+    )
+    note = describe_outcome_boundary(assessment, "是质量问题，订单1001，定制商品，签收10天，有照片凭证。",
+                                     "已超过窗口，需人工确认。")
+    assert "不能保证退款" in note
+    # A general policy question with no order still gets no disclaimer.
+    policy = assess_aftersale(None, "七天无理由退货怎么计算？", today=TODAY)
+    assert describe_outcome_boundary(policy, "七天无理由退货怎么计算？", "按 RET-01 计算。") == ""

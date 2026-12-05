@@ -31,7 +31,14 @@ from support_agent.rag.retrieval import (
     retrieve_policies,
 )
 logger = logging.getLogger(__name__)
-ORDER_ID_CANDIDATE_PATTERN = re.compile(r"(?<![A-Z0-9-])[A-Z0-9][A-Z0-9-]{3,}(?![A-Z0-9-])")
+# A "looks like an order number" probe, used to answer "that number is malformed" instead
+# of silently treating the message as a policy question. It must not swallow policy ids:
+# "RET-01说定制商品不适用七天无理由退货" was parsed as an order id, and the whole turn
+# collapsed into "订单号格式不正确" without ever reading the policy (2026-12-05 live run).
+# Order ids carry at least three digits; policy ids (RET-01, POL-02, QUA-01) carry two.
+ORDER_ID_CANDIDATE_PATTERN = re.compile(
+    r"(?<![A-Z0-9-])(?=[A-Z0-9-]*\d{3})[A-Z0-9][A-Z0-9-]{3,}(?![A-Z0-9-])"
+)
 ORDER_ID_PATTERN = re.compile(r"(?<![A-Z0-9-])(?:DEMO202611\d{4}|\d{4})(?![A-Z0-9-])")
 PRIVACY_REQUEST_PATTERN = re.compile(
     r"(?:電話|手机号|手機號|收货地址|收货电话|收件地址|收件电话|收件電話|邮箱|郵箱|身份证|身份證)"
@@ -598,6 +605,10 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             describe_window_gap(assessment, visible_after_fallback),
             describe_open_window(assessment, visible_after_fallback),
             describe_missing_order(assessment, visible_after_fallback),
+            # The outcome boundary is a fact about how approvals work, not something the
+            # model must remember: an unsafe-citation fallback that omits it leaves a
+            # refund request with no statement that approval is not guaranteed.
+            describe_outcome_boundary(assessment, question, visible_after_fallback),
         )
         if note
     ]

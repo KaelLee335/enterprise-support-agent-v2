@@ -1,0 +1,11 @@
+# Model sweep override: keeps the demo compose file untouched so the default stack still
+# matches `.env`, while an evaluation run can point the same container at another
+# SiliconFlow model. Usage (from WSL):
+#   EVAL_CHAT_MODEL=Qwen/Qwen2.5-72B-Instruct \
+#     docker compose -f compose.yaml -f compose.model.yaml up -d support-agent
+# Only SILICONFLOW_CHAT_MODEL is overridden; embeddings stay on the pinned model, because
+# changing them would rebuild the vector index and confound the comparison.
+services:
+  support-agent:
+    environment:
+      SILICONFLOW_CHAT_MODEL: ${EVAL_CHAT_MODEL:?set EVAL_CHAT_MODEL}

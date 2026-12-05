@@ -25,8 +25,45 @@ from typing import Any
 RETURN_WITHOUT_REASON_DAYS = 7
 QUALITY_CLAIM_DAYS = 15
 
-_DAYS_AFTER_RECEIPT = re.compile(r"签收(?:后|已|已经|了)?\s*(?:第)?\s*(\d{1,3})\s*(?:天|日)")
-_DAYS_BEFORE_RECEIPT = re.compile(r"(\d{1,3})\s*(?:天|日)\s*(?:前|之前)?\s*签收")
+_CN_NUMERAL = r"[零〇一二两三四五六七八九十百]{1,6}"
+_DAY_TOKEN = r"(\d{1,3}|" + _CN_NUMERAL + r")"
+_DAYS_AFTER_RECEIPT = re.compile(
+    r"签收(?:后|已|已经|了)?\s*(?:第)?\s*" + _DAY_TOKEN + r"\s*(?:天|日)"
+)
+_DAYS_BEFORE_RECEIPT = re.compile(
+    _DAY_TOKEN + r"\s*(?:天|日)\s*(?:前|之前)?\s*签收"
+)
+_CN_DIGITS = {
+    "零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3,
+    "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+}
+_CN_UNITS = {"十": 10, "百": 100}
+
+
+def _number_from_token(token: str) -> int | None:
+    """Read an Arabic or Chinese day count; None for a vague/joined numeral.
+
+    A bare series of digits with no unit ("一两", "三五") is an approximation, not a
+    count, so it stays unknown instead of being silently turned into a number.
+    """
+    if token.isdigit():
+        return int(token)
+    if not any(char in _CN_UNITS for char in token) and sum(
+        char in _CN_DIGITS for char in token
+    ) > 1:
+        return None
+    total, current, seen = 0, 0, False
+    for char in token:
+        if char in _CN_DIGITS:
+            current = _CN_DIGITS[char]
+            seen = True
+        elif char in _CN_UNITS:
+            total += (current or 1) * _CN_UNITS[char]
+            current = 0
+            seen = True
+        else:
+            return None
+    return total + current if seen else None
 _QUALITY_TOPIC = re.compile(r"质量|坏了|损坏|故障|瑕疵|不能用")
 _QUALITY_DENIED = re.compile(
     r"(?:没有|无|不存在|不是|并非|不属于|不算)[^，。,.；;]{0,3}质量(?:问题|故障)?"
@@ -57,7 +94,9 @@ def parse_days_from_question(question: str) -> int | None:
     for pattern in (_DAYS_AFTER_RECEIPT, _DAYS_BEFORE_RECEIPT):
         match = pattern.search(question)
         if match:
-            return int(match.group(1))
+            days = _number_from_token(match.group(1))
+            if days is not None:
+                return days
     return None
 
 
@@ -268,6 +307,14 @@ def _receipt_source_phrase(assessment: dict[str, Any]) -> str:
     return "按您提供的签收天数"
 
 
+def _folded(text: str) -> str:
+    return (text or "").replace(" ", "").replace("天", "日")
+
+
+def _states_window_closed(folded: str) -> bool:
+    return any(marker in folded for marker in ("超过", "超出", "已过", "超期", "窗口外"))
+
+
 def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     """A sentence for a closed quality window that the answer failed to mention.
 
@@ -285,8 +332,12 @@ def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
     days = assessment.get("days_since_received")
     if days is None:
         return ""
-    folded = answer.replace(" ", "").replace("天", "日")
-    if "15日" in folded:
+    folded = _folded(answer)
+    # The sentence's unique content is not the number, it is the guidance: "past the
+    # window, ask a human". Suppressing it merely because the prose says "15天" dropped
+    # the escalation on an answer that only said "超出15天窗口，看看保修政策" (live run,
+    # DeepSeek-V3.2 2026-12-05), leaving a customer with a closed channel and nowhere to go.
+    if "15" in folded and _states_window_closed(folded) and "人工" in folded:
         return ""
     return (
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日已超过 15 日质量售后窗口；"
@@ -310,8 +361,11 @@ def describe_open_window(assessment: dict[str, Any], answer: str) -> str:
     days = assessment.get("days_since_received")
     if days is None:
         return ""
-    folded = answer.replace(" ", "").replace("天", "日")
-    if "15日" in folded:
+    folded = _folded(answer)
+    # Suppress only when the prose already carries both halves: the window and the channel
+    # it opens. "仍在15天窗口内" without saying what can be submitted leaves the actionable
+    # part out, which is the whole reason this sentence exists.
+    if "15" in folded and any(marker in folded for marker in ("可以提交", "可以申请", "提交申请")):
         return ""
     return (
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日仍在 15 日质量售后窗口内；"
@@ -350,7 +404,20 @@ def describe_outcome_boundary(assessment: dict[str, Any], question: str, answer:
     """
     if assessment.get("is_aftersale_question") is not True:
         return ""
-    if not _SEEKS_REMEDY.search(question or ""):
+    # A request can be split across turns: "我想申请售后" / "是质量问题，订单1001……".
+    # The second turn carries no request verb, so keying only on the verb dropped the
+    # disclaimer on exactly the multi-turn refund conversation that needs it. Naming a
+    # specific order is enough to make this about a real remedy; a general policy question
+    # has no order and stays quiet.
+    # "Has an order" alone is not enough: "七天无理由退货怎么计算？" asked while an order is
+    # open is still a policy question, and a disclaimer there is noise. Require a decided
+    # eligibility fact about that purchase — which is exactly what the multi-turn request
+    # produces and a how-does-the-rule-work question does not.
+    decided = any(
+        assessment.get(key) is not None
+        for key in ("quality_claim_within_window", "return_without_reason", "return_window_open")
+    )
+    if not _SEEKS_REMEDY.search(question or "") and not (assessment.get("order_id") and decided):
         return ""
     folded = answer.replace(" ", "")
     if any(marker in folded for marker in ("不承诺", "不能保证", "不保证", "无法保证", "不一定会")):

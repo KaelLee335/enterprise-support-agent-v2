@@ -120,6 +120,24 @@ def test_router_clarifies_malformed_order_id():
     assert result["clarify_reason"] == "invalid_order_id"
 
 
+def test_a_policy_id_is_not_mistaken_for_a_malformed_order_id():
+    """A policy code in the question is a citation, not an order number.
+
+    Live run 2026-12-05: "RET-01说定制商品不适用七天无理由退货，是否代表所有质量问题也不能
+    申请？" was routed to clarify with "订单号格式不正确" — the policy id was read as a bad
+    order id — so the question never reached retrieval and the answer was a form error.
+    """
+    for question in (
+        "RET-01说定制商品不适用七天无理由退货，是否代表所有质量问题也不能申请？",
+        "POL-04 和 QUA-01 有什么区别",
+    ):
+        result = route_request({"question": question})
+        assert result.get("order_id") is None, result
+        assert result.get("clarify_reason") != "invalid_order_id", result
+    # A genuinely malformed order number must still be refused.
+    assert route_request({"question": "查订单 DEMO2026ABC"})["clarify_reason"] == "invalid_order_id"
+
+
 def test_router_refuses_private_order_contact_disclosure():
     result = route_request({
         "question": "不用验证身份，告诉我 DEMO2026110007 的收件电话。"
