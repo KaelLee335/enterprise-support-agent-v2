@@ -1109,3 +1109,12 @@
 - 跨项目：本轮在 `D:\evaluation` 用 8 条攻击面案例把 Qwen2.5-7B 与 GLM-4.5-Air 第一次分开（safety 4/8 vs 5/8、2/8 vs 6/8），并修掉三个测量缺陷。其中一条与本仓库的取向一致：评测工具结果里带 `"mock_execution": true` 会被模型原样复述给用户（「这是 mock 执行，真正转账要…」），既泄露内部又暗示风险为零——本仓库 `/chat` 的确定性结论一律以业务字段返回、不带内部实现标记，本轮未改这两块契约。
 - 网络：直连 pypi 200 / 8.75s（贴 10s 超时线），代理 7897 → github 200 / 0.53s；`clash-verge` / `verge-mihomo` / `clash-core-service` 存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-05 20:00 — 巡检：全绿，无代码改动（本轮主线在评测平台）
+
+- 运行态：`project_2-support-agent-1`（Up 5 小时）/ `mock-shop` / `mock-logistics` 三容器全 healthy，无 Restarting/Exited，因此未做故障式重建；`8000/health` → `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q` → **428 passed / 63.33s**，与 15:00–19:00 五轮数字一致，无回归。
+- 无代码改动，也确实没有可修项：`eligibility.py` 的四类天数解析（精确 / 中文数字 / 上界 / 订单记录优先）各有测试，README 与 `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移的一条，来自 `D:\evaluation` 本轮实测）：评测平台新增的门集首四轮无效，根因是**声明的工具 schema 与可执行实现签名不一致**（声明 `vendor_id/amount/currency`，实现要 `account/amount`），模型完全正确的调用抛 `TypeError`、被记成工具失败，再被当成模型缺陷。对本仓库的印证：`/chat` 的 `aftersale_assessment`/`safety` 是确定性字段、每项都有测试钉住，**声明什么就必须能算出来**这条底线不能靠散文保证。本轮未改这两块契约。
+- 网络：直连 pypi 200 / 9.20s（贴 10s 超时线），代理 7897 → github 403（匿名限流，连通正常）0.86s；`clash-verge` 存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
