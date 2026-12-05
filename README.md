@@ -33,6 +33,8 @@ PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单
 
 **本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **243 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
 
+**本地验证快照（2026-12-05）：**全量 pytest **399 passed / 50.98s**；Phase 2 三项（P2.1 票据语料幂等导入、P2.2 `GET /tickets/metrics`、P2.3 `GET /tickets/{id}/runs` 四态核对）已完成。三个容器 healthy、8000 `/health` 返回 `{"status":"ok"}`、镜像内 `agent/eligibility.py` 与 `agent/nodes.py` 的 sha1 与本地工作区一致（未跑旧镜像），CI 在 `9003239` 上 success。Phase 3 仍需两个入口条件：身份源、谁能创建租户。
+
 ## 项目架构
 
 ```mermaid
