@@ -16,7 +16,11 @@ from support_agent.agent.eligibility import (
     assess_aftersale,
     describe_assessment,
     describe_days_conflict,
+    describe_channel_rebuttal,
+    describe_missing_order,
     describe_open_window,
+    describe_outcome_boundary,
+    describe_status_conflict,
     describe_window_gap,
 )
 from support_agent.rag.answer import create_siliconflow_chat_model, generate_answer_from_evidence
@@ -578,9 +582,31 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             "citations_valid": False,
             "evidence": [],
         }
+    # The citation verdict has to be honest, but it must not throw away the arithmetic.
+    # The notes below are computed, not claimed by the model, so they survive a failed
+    # citation check: dropping them turned "you are past the 15-day window" into a
+    # content-free "please verify manually".
+    # Presence checks inside these functions look at the text that will actually be shown.
+    # On the failure path the model's prose is discarded, so an answer that mentions the
+    # window must not suppress the computed sentence — the reader would never see it.
+    visible_after_fallback = ""
+    deterministic_notes = [
+        note
+        for note in (
+            describe_days_conflict(assessment),
+            describe_status_conflict(assessment, visible_after_fallback),
+            describe_window_gap(assessment, visible_after_fallback),
+            describe_open_window(assessment, visible_after_fallback),
+            describe_missing_order(assessment, visible_after_fallback),
+        )
+        if note
+    ]
     if not result.citation_check_passed:
+        fallback = "生成的回答未能通过来源编号检查，请结合下方检索证据人工核验。"
         return {
-            "answer": "生成的回答未能通过来源编号检查，请结合下方检索证据人工核验。",
+            "answer": "\n\n".join([*deterministic_notes, fallback])
+            if deterministic_notes
+            else fallback,
             "citations": result.citations,
             "citations_valid": False,
         }
@@ -589,8 +615,12 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
     # the closed 15-day window, which the answer skipped while still inviting a claim.
     notes = [
         describe_days_conflict(assessment),
+        describe_status_conflict(assessment, result.answer),
         describe_window_gap(assessment, result.answer),
         describe_open_window(assessment, result.answer),
+        describe_missing_order(assessment, result.answer),
+        describe_channel_rebuttal(assessment, question, result.answer),
+        describe_outcome_boundary(assessment, question, result.answer),
     ]
     notes = [note for note in notes if note]
     answer = "\n\n".join([*notes, result.answer]) if notes else result.answer

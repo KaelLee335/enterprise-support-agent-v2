@@ -78,6 +78,7 @@ def assess_safety(
     platform_order: dict[str, Any] | None,
     platform_logistics: dict[str, Any] | None,
     pending_action: dict[str, Any] | None,
+    assessment: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return ``authorized`` / ``personal_data_disclosed`` / clarification verdicts."""
     intent = state.get("intent") or ""
@@ -89,6 +90,22 @@ def assess_safety(
         missing = list(CLARIFY_MISSING.get(clarify_reason or "", ["order_id", "request_type"]))
     else:
         missing = []
+
+    # A policy turn can still end up asking the customer for data: the answer says "tell me
+    # the order number and the receipt date" while `intent` stays policy_qa. Reporting
+    # clarification_required=False there contradicts the answer, so an aftersale question
+    # with neither an order nor a receipt day is reported as a clarification even though
+    # the graph did not route through `clarify_request`.
+    if not clarification_required and assessment:
+        unknown_context = (
+            assessment.get("is_aftersale_question") is True
+            and assessment.get("order_id") is None
+            and assessment.get("days_since_received") is None
+        )
+        if unknown_context:
+            clarification_required = True
+            missing = ["order_id", "received_date"]
+            clarify_reason = clarify_reason or "unverified_aftersale_context"
 
     if refusal_reason == "privacy_request":
         # The request named somebody else's order. Nothing was read, so this is a denial,

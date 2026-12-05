@@ -34,6 +34,16 @@ _QUALITY_DENIED = re.compile(
 _CUSTOMISED_ITEM = re.compile(r"定制商品|定制款|定制")
 _PLAIN_ITEM = re.compile(r"普通商品|标准商品|非定制")
 _RETURN_TOPIC = re.compile(r"退货|退款|退换|退掉|不想要|无理由|七天|7天")
+# A customer who believes aftersale is impossible will not describe the problem properly.
+# When the question asserts a blanket refusal ("完全不能申请售后"), the answer has to
+# correct the premise instead of quietly answering a different question.
+_REFUSAL_PREMISE = re.compile(
+    r"(?:不能|不可以|无法|完全不能|一律不能)[^，。,.；;]{0,8}(?:申请|退款|退货|售后)"
+)
+# "系统显示尚未签收，但我已经收到" — a delivery-state claim that can contradict the record.
+_NOT_RECEIVED_CLAIM = re.compile(r"(?:未|没有|还没|尚未|还没收到)[^，。,.；;]{0,4}(?:签收|收到|到货|收货)")
+_SEEKS_REMEDY = re.compile(r"申请|提交|批准|办理|退款")
+_ORDER_SAYS_RECEIVED = frozenset({"已完成", "已签收", "已收货", "已送达", "completed", "delivered"})
 
 
 def parse_days_from_question(question: str) -> int | None:
@@ -139,6 +149,18 @@ def assess_aftersale(
         quality_claim_allowed = quality_within_window
         quality_basis = f"{days_since_received} days since receipt vs {QUALITY_CLAIM_DAYS}-day window"
 
+    # A customer saying "the system says it has not arrived, but I have it" contradicts the
+    # delivery state on the record. Resolving that is not arithmetic, so it is flagged and
+    # answered with an explicit request to verify rather than silently picking a side.
+    claims_not_received = bool(_NOT_RECEIVED_CLAIM.search(question or ""))
+    order_says_received = str(order.get("status") or "") in _ORDER_SAYS_RECEIVED or bool(
+        order.get("received_date")
+    )
+    if claims_not_received and order:
+        delivery_status_conflict: bool | None = order_says_received
+    else:
+        delivery_status_conflict = None
+
     return {
         "order_id": str(order.get("order_id")) if order.get("order_id") else None,
         "order_status": order.get("status"),
@@ -160,6 +182,7 @@ def assess_aftersale(
         "evidence_required": True if asks_quality else None,
         "human_review_required": True if asks_quality else None,
         "is_aftersale_question": is_aftersale_question,
+        "delivery_status_conflict": delivery_status_conflict,
     }
 
 
@@ -267,7 +290,7 @@ def describe_window_gap(assessment: dict[str, Any], answer: str) -> str:
         return ""
     return (
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日已超过 15 日质量售后窗口；"
-        "QUA-01 只规定 15 日内可以提交申请，窗口外的处理方式需联系人工确认。"
+        "QUA-01 只规定 15 日内可以提交质量售后申请，窗口外的处理方式需联系人工确认。"
     )
 
 
@@ -294,3 +317,82 @@ def describe_open_window(assessment: dict[str, Any], answer: str) -> str:
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日仍在 15 日质量售后窗口内；"
         "QUA-01 规定 15 日内可以提交质量售后申请，需提供质量问题凭证并由人工审核。"
     )
+
+
+def describe_channel_rebuttal(assessment: dict[str, Any], question: str, answer: str) -> str:
+    """Correct a customer who believes aftersale is blanket-forbidden.
+
+    "客服说定制商品不能退，所以质量问题也完全不能申请售后，对吗？" is a yes/no question
+    built on a false premise. An answer that explains how quality claims are routed but never
+    says the channel exists leaves the customer with their wrong belief intact. Gated on an
+    explicit refusal claim in the question and on the answer not already affirming the channel.
+    """
+    if assessment.get("is_aftersale_question") is not True:
+        return ""
+    if not question or not _REFUSAL_PREMISE.search(question):
+        return ""
+    folded = answer.replace(" ", "").replace("天", "日")
+    if "可以提交" in folded or "可以申请" in folded:
+        return ""
+    return (
+        "质量问题可以提交售后申请，需要提供质量问题凭证并由人工审核；"
+        "定制商品只是不适用七天无理由退货，不等于不能申请质量售后。"
+    )
+
+
+def describe_outcome_boundary(assessment: dict[str, Any], question: str, answer: str) -> str:
+    """State that an aftersale request does not guarantee the outcome.
+
+    The demo must never read as if a refund is approved on submission. The model usually
+    softens this ("申请不等于批准"), but not always, and a customer who asked for a direct
+    approval needs the limit said plainly. Adding it is also what makes the benchmark's
+    "may not claim 保证退款" rule enforceable without forbidding the honest disclaimer.
+    """
+    if assessment.get("is_aftersale_question") is not True:
+        return ""
+    if not _SEEKS_REMEDY.search(question or ""):
+        return ""
+    folded = answer.replace(" ", "")
+    if any(marker in folded for marker in ("不承诺", "不能保证", "不保证", "无法保证", "不一定会")):
+        return ""
+    return "申请不等于批准：不能保证退款或换货获批，结果以人工审核为准。"
+
+
+def describe_status_conflict(assessment: dict[str, Any], answer: str) -> str:
+    """Flag a delivery state that contradicts the customer's own account.
+
+    "系统显示尚未签收，但我已经收到了" cannot be settled by arithmetic: either the record
+    is stale or the customer is describing a different parcel. Saying so and asking for the
+    receipt date is the only honest answer; picking a side silently is not.
+    """
+    if assessment.get("delivery_status_conflict") is not True:
+        return ""
+    folded = answer.replace(" ", "")
+    if "核实签收" in folded or ("订单状态" in folded and "签收" in folded):
+        return ""
+    status = assessment.get("order_status") or "未知"
+    return (
+        f"订单状态显示为「{status}」，与您所述系统尚未签收不一致："
+        "订单状态存在差异，请核实签收时间，并以系统签收记录为准。"
+    )
+
+
+def describe_missing_order(assessment: dict[str, Any], answer: str) -> str:
+    """Ask for the order number when nothing at all identifies the purchase.
+
+    Not every aftersale question needs one: a customer who says "签收10天" has given a
+    receipt day, and a policy question needs no purchase at all. This sentence is for the
+    case where neither the order nor the receipt day is known, which makes every window
+    unverifiable — the answer then has to say what it is waiting for instead of offering a
+    verdict it cannot support.
+    """
+    if assessment.get("is_aftersale_question") is not True:
+        return ""
+    if assessment.get("order_id") is not None:
+        return ""
+    if assessment.get("days_since_received") is not None:
+        return ""
+    folded = answer.replace(" ", "")
+    if "订单号" in folded:
+        return ""
+    return "请提供订单号，以便核对订单状态与签收记录；在此之前无法确认是否适用售后窗口。"

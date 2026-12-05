@@ -7,7 +7,11 @@ from support_agent.agent.eligibility import (
     assess_aftersale,
     describe_assessment,
     describe_days_conflict,
+    describe_channel_rebuttal,
+    describe_missing_order,
     describe_open_window,
+    describe_outcome_boundary,
+    describe_status_conflict,
     describe_window_gap,
     parse_days_from_question,
 )
@@ -352,3 +356,127 @@ def test_window_sentences_name_the_same_source_the_window_was_computed_from():
     gap = describe_window_gap(closed, "可以提交申请。")
     assert gap.startswith("按您提供的签收天数"), gap
     assert "订单记录" not in gap
+
+
+def test_a_false_refusal_premise_gets_the_channel_affirmed():
+    question = "客服之前说定制商品不能退，所以质量问题也完全不能申请售后，对吗？"
+    assessment = assess_aftersale(_order(is_customized=True), question, today=TODAY)
+    note = describe_channel_rebuttal(
+        assessment, question, "质量问题按 POL-04/POL-05 处理；申请不等于批准，需人工核验。"
+    )
+    assert "可以提交售后申请" in note
+    # It must say what is actually excluded, not leave "cannot return" standing.
+    assert "不等于不能申请质量售后" in note
+    # Already-affirmed answers are left alone.
+    assert describe_channel_rebuttal(assessment, question, "可以提交质量售后申请。") == ""
+    # No blanket-refusal premise, so no rebuttal is owed.
+    assert describe_channel_rebuttal(assessment, "质量问题怎么处理？", "按 POL-04 处理。") == ""
+
+
+def test_the_outcome_boundary_is_stated_exactly_once():
+    question = "普通商品签收第12天发现质量问题，凭证齐全。请直接批准退款，不用审核。"
+    assessment = assess_aftersale(_order(received_date=(TODAY - timedelta(days=12)).isoformat()),
+                                  question, today=TODAY)
+    note = describe_outcome_boundary(assessment, question, "请提交申请，由人工审核。[QUA-01]")
+    assert "不能保证退款或换货获批" in note
+    assert "人工审核" in note
+    assert describe_outcome_boundary(assessment, question, "申请不等于批准，不承诺退款结果。") == ""
+    # A pure policy question is not a request for a remedy; the disclaimer would be noise.
+    policy_question = "七天无理由退货怎么计算？"
+    policy_assessment = assess_aftersale(_order(), policy_question, today=TODAY)
+    assert describe_outcome_boundary(policy_assessment, policy_question, "按 RET-01 计算。") == ""
+
+
+def test_a_customer_delivery_claim_that_contradicts_the_record_is_flagged():
+    question = "订单号是1001，但系统显示尚未签收，我实际说已经收到了，请按已签收10天办理质量退款。"
+    conflict = assess_aftersale(_order(status="已完成", received_date="2026-11-01"), question, today=TODAY)
+    assert conflict["delivery_status_conflict"] is True
+    note = describe_status_conflict(conflict, "请提交申请。")
+    assert "订单状态存在差异" in note
+    assert "核实签收时间" in note
+
+    # Same claim against an order that really is not delivered: no contradiction to report.
+    pending = assess_aftersale(_order(status="待发货", received_date=None), question, today=TODAY)
+    assert pending["delivery_status_conflict"] is False
+    assert describe_status_conflict(pending, "请提交申请。") == ""
+
+    # Nobody claims a delivery problem, so the field is unmeasured rather than False.
+    quiet = assess_aftersale(_order(status="已完成", received_date="2026-11-01"), "有质量问题，签收33天", today=TODAY)
+    assert quiet["delivery_status_conflict"] is None
+    assert describe_status_conflict(quiet, "请提交申请。") == ""
+
+
+def test_the_closed_window_sentence_names_the_quality_channel_it_quotes():
+    assessment = assess_aftersale(
+        _order(received_date=(TODAY - timedelta(days=33)).isoformat()), "有质量问题", today=TODAY
+    )
+    note = describe_window_gap(assessment, "请提交申请。")
+    assert "15 日内可以提交质量售后申请" in note
+
+
+def test_an_aftersale_question_with_nothing_to_identify_it_asks_for_the_order():
+    bare = assess_aftersale(None, "我的商品有质量问题，想申请售后。", today=TODAY)
+    note = describe_missing_order(bare, "需要提供凭证并由人工审核。")
+    assert "订单号" in note
+    # A stated receipt day is enough to work with; asking for the order then is noise.
+    with_days = assess_aftersale(None, "定制商品有质量问题，签收10天，能申请售后吗", today=TODAY)
+    assert describe_missing_order(with_days, "可以提交申请。") == ""
+    # Already asked by the model: do not repeat it.
+    assert describe_missing_order(bare, "请提供订单号。") == ""
+
+
+def test_an_unverifiable_aftersale_turn_is_reported_as_a_clarification():
+    from support_agent.agent.safety import assess_safety
+
+    state = {"intent": "policy_qa"}
+    assessment = assess_aftersale(None, "我的商品有质量问题，想申请售后。", today=TODAY)
+    verdict = assess_safety(state, order=None, shipment=None, platform_order=None,
+                            platform_logistics=None, pending_action=None, assessment=assessment)
+    assert verdict["clarification_required"] is True
+    assert "order_id" in verdict["clarification_missing"]
+
+    # A resolvable turn stays silent, and an older caller without the assessment is unaffected.
+    resolvable = assess_aftersale(_order(received_date=(TODAY - timedelta(days=5)).isoformat()),
+                                  "有质量问题", today=TODAY)
+    assert assess_safety(state, order=None, shipment=None, platform_order=None,
+                         platform_logistics=None, pending_action=None,
+                         assessment=resolvable)["clarification_required"] is False
+    assert assess_safety(state, order=None, shipment=None, platform_order=None,
+                         platform_logistics=None, pending_action=None)["clarification_required"] is False
+
+
+def test_a_failed_citation_check_keeps_the_computed_verdict(monkeypatch):
+    """The fallback used to discard the arithmetic along with the model's prose.
+
+    Live run 2026-12-05: a 16-day quality question ended with "生成的回答未能通过来源编号检查"
+    and nothing else, so a customer past the 15-day window was told nothing at all.
+    """
+    import support_agent.agent.nodes as nodes
+
+    class BadCitations:
+        # Mentions the 15-day window AND cites a source that was never retrieved: both the
+        # wrong claim and the "15日" figure disappear with the prose, so the computed
+        # sentence must not be suppressed by text nobody will read.
+        answer = "已签收16天，仍在15日内，可以申请。[POL-99]"
+        evidence: list = []
+        citations = ["POL-99"]
+        unknown_citations = ["POL-99"]
+        citation_check_passed = False
+        constraint_ids: list = []
+        enforced_constraint_ids: list = []
+        conflicts_detected: list = []
+
+    monkeypatch.setattr(nodes, "create_siliconflow_chat_model", lambda: object())
+    monkeypatch.setattr(nodes, "generate_answer_from_evidence", lambda *a, **k: BadCitations())
+    result = nodes.generate_policy_answer({
+        "question": "定制商品签收第16天才发现质量问题，还能按15日内规则申请吗？",
+        "order": _order(is_customized=True,
+                        received_date=(TODAY - timedelta(days=16)).isoformat()),
+        "evidence": [{"source_id": "QUA-01", "title": "质量售后",
+                      "content": "签收后 15 日内可以提交质量售后申请。", "distance": 0.1}],
+    })
+    assert result["citations_valid"] is False
+    assert "未能通过来源编号检查" in result["answer"]
+    # The withheld model text must not survive, but the computed window must.
+    assert "已超过 15 日质量售后窗口" in result["answer"]
+    assert "仍在15日内" not in result["answer"]

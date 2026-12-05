@@ -1024,6 +1024,7 @@ def chat(
             platform_order=state.get("platform_order"),
             platform_logistics=state.get("platform_logistics"),
             pending_action=state.get("pending_action"),
+            assessment=state.get("aftersale_assessment"),
         ),
         evidence=state.get("evidence", []),
         citations=state.get("citations", []),
