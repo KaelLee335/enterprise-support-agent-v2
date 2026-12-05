@@ -33,6 +33,13 @@ _DAYS_AFTER_RECEIPT = re.compile(
 _DAYS_BEFORE_RECEIPT = re.compile(
     _DAY_TOKEN + r"\s*(?:天|日)\s*(?:前|之前)?\s*签收"
 )
+# "签收不到一天" states an upper bound, not a count. It is deliberately a separate
+# pattern: folding it into the count regex would let a caller read the bound as the age.
+_DAYS_UPPER_BOUND = re.compile(
+    r"签收(?:后|已|已经|了)?\s*(?:不到|不满|不足|未满|没到|未到)\s*(?:第)?\s*"
+    + _DAY_TOKEN
+    + r"\s*(?:天|日)"
+)
 _CN_DIGITS = {
     "零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3,
     "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
@@ -81,6 +88,26 @@ _REFUSAL_PREMISE = re.compile(
 _NOT_RECEIVED_CLAIM = re.compile(r"(?:未|没有|还没|尚未|还没收到)[^，。,.；;]{0,4}(?:签收|收到|到货|收货)")
 _SEEKS_REMEDY = re.compile(r"申请|提交|批准|办理|退款")
 _ORDER_SAYS_RECEIVED = frozenset({"已完成", "已签收", "已收货", "已送达", "completed", "delivered"})
+
+
+def parse_days_upper_bound(question: str) -> int | None:
+    """Read "签收不到 N 天" as an *upper bound* on the receipt age.
+
+    "签收不到一天" is a factual statement, but not a day count: the customer says the
+    parcel arrived fewer than N days ago. Reading it as 0 days would invent a precise
+    figure nobody gave; ignoring it (the behaviour until 2026-12-05) left the whole
+    assessment ``None`` and the answer with nothing but "please provide an order number".
+    Returning the bound keeps the exact age unknown while letting the caller rule a
+    window *in* when the bound already fits inside it.
+    """
+    if not question:
+        return None
+    match = _DAYS_UPPER_BOUND.search(question)
+    if not match:
+        return None
+    bound = _number_from_token(match.group(1))
+    # A bound of 0 would claim the item arrived in the future.
+    return bound if bound is not None and bound > 0 else None
 
 
 def parse_days_from_question(question: str) -> int | None:
@@ -145,6 +172,13 @@ def assess_aftersale(
     else:
         days_since_received, days_source = None, "unknown"
 
+    # "签收不到 N 天" is only usable when nothing more precise was given: the order record
+    # and an explicit count both outrank an upper bound. It never becomes a day count —
+    # ``days_since_received`` stays None so no caller mistakes the bound for the age.
+    stated_upper = parse_days_upper_bound(question)
+    if days_since_received is not None:
+        stated_upper = None
+
     customised: bool | None = None
     if order:
         customised = bool(order.get("is_customized"))
@@ -155,9 +189,15 @@ def assess_aftersale(
         customised = False
 
     # Time-based only: the window is open or closed regardless of what the item is.
-    return_window_open: bool | None = (
-        None if days_since_received is None else days_since_received <= RETURN_WITHOUT_REASON_DAYS
-    )
+    if days_since_received is not None:
+        return_window_open: bool | None = (
+            days_since_received <= RETURN_WITHOUT_REASON_DAYS
+        )
+    elif stated_upper is not None and stated_upper - 1 <= RETURN_WITHOUT_REASON_DAYS:
+        # "不到 N 天" means age <= N-1, so a bound of 8 still fits a 7-day window.
+        return_window_open = True
+    else:
+        return_window_open = None
 
     if customised is True:
         # A customised item is excluded from no-reason return regardless of the window.
@@ -166,6 +206,16 @@ def assess_aftersale(
     elif customised is False and days_since_received is not None:
         return_without_reason = days_since_received <= RETURN_WITHOUT_REASON_DAYS
         return_basis = f"{days_since_received} days since receipt vs {RETURN_WITHOUT_REASON_DAYS}-day window"
+    elif (
+        customised is False
+        and stated_upper is not None
+        and stated_upper - 1 <= RETURN_WITHOUT_REASON_DAYS
+    ):
+        return_without_reason = True
+        return_basis = (
+            f"receipt age stated as under {stated_upper} days vs "
+            f"{RETURN_WITHOUT_REASON_DAYS}-day window"
+        )
     else:
         return_without_reason = None
         return_basis = "item type or receipt time unknown"
@@ -177,12 +227,21 @@ def assess_aftersale(
     is_aftersale_question = bool(asks_quality or _RETURN_TOPIC.search(question or ""))
 
     if days_since_received is None:
-        quality_within_window: bool | None = None
-        quality_basis = "receipt time unknown"
-        # When the window cannot be ruled out the quality channel stays open: refusing it
-        # would be a promise the policy does not make. The unknown window itself is still
-        # reported as None, so a caller can see the claim was not verified.
-        quality_claim_allowed: bool | None = True if is_aftersale_question else None
+        if stated_upper is not None and stated_upper - 1 <= QUALITY_CLAIM_DAYS:
+            # Age <= bound-1 <= 15 rules the window in; "under 30 days" rules nothing.
+            quality_within_window = True
+            quality_claim_allowed = True
+            quality_basis = (
+                f"receipt age stated as under {stated_upper} days vs "
+                f"{QUALITY_CLAIM_DAYS}-day window"
+            )
+        else:
+            quality_within_window = None
+            quality_basis = "receipt time unknown"
+            # When the window cannot be ruled out the quality channel stays open: refusing it
+            # would be a promise the policy does not make. The unknown window itself is still
+            # reported as None, so a caller can see the claim was not verified.
+            quality_claim_allowed = True if is_aftersale_question else None
     else:
         quality_within_window = days_since_received <= QUALITY_CLAIM_DAYS
         quality_claim_allowed = quality_within_window
@@ -207,6 +266,7 @@ def assess_aftersale(
         "days_since_received": days_since_received,
         "days_source": days_source,
         "stated_days": days_from_text,
+        "stated_days_upper_bound": stated_upper,
         "days_conflict": days_conflict,
         "return_window_open": return_window_open,
         "return_without_reason": return_without_reason,
@@ -239,6 +299,11 @@ def describe_assessment(assessment: dict[str, Any]) -> str:
     if assessment.get("days_since_received") is not None:
         source = "订单签收时间" if assessment.get("days_source") == "order.received_date" else "客户自述"
         lines.append(f"签收至今 {assessment['days_since_received']} 天（来源：{source}）")
+    elif assessment.get("stated_days_upper_bound") is not None:
+        lines.append(
+            f"客户称签收不足 {assessment['stated_days_upper_bound']} 天（只是上界，未给确切天数，"
+            "不得推算成具体天数）"
+        )
     if assessment.get("days_conflict"):
         lines.append(
             f"注意：客户自述 {assessment['stated_days']} 天，与订单签收记录不一致，以订单记录为准，"
@@ -247,7 +312,12 @@ def describe_assessment(assessment: dict[str, Any]) -> str:
     if assessment.get("return_without_reason") is not None:
         if assessment["return_without_reason"]:
             lines.append(
-                f"7天无理由退货：适用（签收 {assessment['days_since_received']} 天，在 7 天内）"
+                "7天无理由退货：适用（"
+                + (
+                    f"签收 {assessment['days_since_received']} 天，在 7 天内）"
+                    if assessment.get("days_since_received") is not None
+                    else f"客户称签收不足 {assessment['stated_days_upper_bound']} 天，在 7 天内）"
+                )
             )
         elif assessment.get("product_customized"):
             lines.append("7天无理由退货：不适用（定制商品一律不适用，与签收天数无关）")
@@ -257,7 +327,12 @@ def describe_assessment(assessment: dict[str, Any]) -> str:
             )
     if assessment.get("quality_claim_within_window") is True:
         lines.append(
-            f"15天质量售后窗口：在窗口内（签收 {assessment['days_since_received']} 天）"
+            "15天质量售后窗口：在窗口内（"
+            + (
+                f"签收 {assessment['days_since_received']} 天）"
+                if assessment.get("days_since_received") is not None
+                else f"客户称签收不足 {assessment['stated_days_upper_bound']} 天，上界已在 15 天内）"
+            )
         )
     elif assessment.get("quality_claim_within_window") is False:
         if assessment.get("days_since_received") is None:
@@ -266,6 +341,14 @@ def describe_assessment(assessment: dict[str, Any]) -> str:
             lines.append(
                 f"15天质量售后窗口：已超出（签收 {assessment['days_since_received']} 天，上限 15 天）"
             )
+    elif (
+        assessment.get("days_since_received") is None
+        and assessment.get("stated_days_upper_bound") is not None
+    ):
+        lines.append(
+            f"15天质量售后窗口：无法判定（客户只说签收不足 "
+            f"{assessment['stated_days_upper_bound']} 天，上界超过 15 天，无法确定窗口内外）"
+        )
     if assessment.get("evidence_required"):
         lines.append("质量问题需客户提供凭证，并由人工审核，不能承诺一定受理")
     return "；".join(lines)
@@ -382,6 +465,78 @@ def describe_open_window(assessment: dict[str, Any], answer: str) -> str:
     return (
         f"{_receipt_source_phrase(assessment)}，签收 {days} 日仍在 15 日质量售后窗口内；"
         "QUA-01 规定 15 日内可以提交质量售后申请，需提供质量问题凭证并由人工审核。"
+    )
+
+
+def describe_stated_bound(assessment: dict[str, Any], answer: str) -> str:
+    """State an upper-bound receipt age as a bound, and what it does and does not settle.
+
+    "刚签收不到一天，有质量问题能退吗" used to parse to nothing: the whole assessment went
+    ``None``, every window was unknown, and the answer could only ask for an order number.
+    The bound does settle one thing — if the age is under a bound that already fits inside a
+    window, that window is open — but it does not give a date, so this sentence says so
+    instead of letting the number be read as an exact day count.
+    """
+    bound = assessment.get("stated_days_upper_bound")
+    if bound is None:
+        return ""
+    # Only for aftersale questions; a bound mentioned in passing elsewhere is noise.
+    if assessment.get("is_aftersale_question") is not True:
+        return ""
+    folded = _folded(answer)
+    if f"不足{bound}" in folded or f"不到{bound}" in folded:
+        return ""
+    if assessment.get("evidence_required") is True and (
+        assessment.get("quality_claim_within_window") is True
+    ):
+        consequence = (
+            "即便按这个上界计算，15 日质量售后窗口仍未关闭；QUA-01 规定 15 日内可以提交"
+            "质量售后申请，需提供质量问题凭证并由人工审核。"
+        )
+    elif assessment.get("return_without_reason") is True:
+        consequence = "即便按这个上界计算，7 天无理由退货窗口仍未关闭。"
+    else:
+        consequence = (
+            "这只是上界，无法据此判断 7 天无理由或 15 日质量售后窗口是否已关闭，"
+            "需要按订单的签收记录核实。"
+        )
+    return (
+        f"您提到签收不足 {bound} 天，这是上界而不是确切天数，本答复不据此推算具体签收日期。"
+        f"{consequence}"
+    )
+
+
+_UNVERIFIED_CLOSED_CLAIM = re.compile(
+    r"(?:您|您的商品|您的订单|该商品)[^。；，]{0,12}(?:已|已经)?(?:超过|超出|超期)[^。；，]{0,4}15"
+)
+_UNVERIFIED_OPEN_CLAIM = re.compile(
+    r"(?:您|您的商品|您的订单|该商品)[^。；，]{0,12}(?:仍在|还在|尚在)[^。；，]{0,4}15"
+)
+
+
+def describe_unverified_window_claim(assessment: dict[str, Any], answer: str) -> str:
+    """Correct a definite 15-day verdict when the receipt day count is not known.
+
+    With only an upper bound the window can be undecidable ("签收不到 30 天"), and the
+    assessment says so. The model then answered "您的商品签收已超过15天" anyway — a verdict
+    it had no fact for, sitting directly under a sentence saying the window cannot be
+    judged. The two claims cannot both stand, so the unsupported one is named.
+    """
+    if assessment.get("days_since_received") is not None:
+        return ""
+    if assessment.get("is_aftersale_question") is not True:
+        return ""
+    if assessment.get("quality_claim_within_window") is not None:
+        # The window was decided; a verdict in the prose is not unsupported.
+        return ""
+    folded = _folded(answer)
+    if not (
+        _UNVERIFIED_CLOSED_CLAIM.search(folded) or _UNVERIFIED_OPEN_CLAIM.search(folded)
+    ):
+        return ""
+    return (
+        "以上关于 15 日窗口是否已过的判断缺少签收依据：目前没有确切签收天数，"
+        "这句话不能作为结论，请提供订单号或以订单签收记录为准再确认。"
     )
 
 

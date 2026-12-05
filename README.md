@@ -33,6 +33,8 @@ PostgreSQL 是业务数据层的主要方向：租户、订单、售后、工单
 
 **本地验证快照（2026-12-01）：**RAG grounding 定向修复后全量 pytest **243 passed**；隔离 PostgreSQL 迁移、种子与备份恢复此前已通过。RAG 回归结果与评估口径见 [`评估记录`](docs/evaluation_and_observability.md)。
 
+**本地验证快照（2026-12-05 15:00）：**全量 pytest **428 passed / 50.04s**（较 399 新增 29 项）。本轮修的是「上界说法」：`签收不到一天` 此前解析为 `null`，整块售后资格判断随之失效，客户问「刚收到不到一天，有质量问题能退吗」只得到一句「请提供订单号」。现在上界单独记在 `stated_days_upper_bound`（`days_since_received` 仍是 `null`，不编造天数），并用它**把窗口判进来**（`不到 N 天` ⇒ 天数 ≤ N−1）。镜像在 WSL `docker compose build support-agent` 重建后，真机五种写法逐一核对：`不到一天`→窗口在期内、`不到十六天`→仍在期内、`不到三十天`→无法判定、定制商品→排除无理由但质量通道仍在、`签收12天`→精确天数仍优先。
+
 **本地验证快照（2026-12-05）：**全量 pytest **399 passed / 50.98s**；Phase 2 三项（P2.1 票据语料幂等导入、P2.2 `GET /tickets/metrics`、P2.3 `GET /tickets/{id}/runs` 四态核对）已完成。三个容器 healthy、8000 `/health` 返回 `{"status":"ok"}`、镜像内 `agent/eligibility.py` 与 `agent/nodes.py` 的 sha1 与本地工作区一致（未跑旧镜像），CI 在 `9003239` 上 success。Phase 3 仍需两个入口条件：身份源、谁能创建租户。
 
 ## 项目架构

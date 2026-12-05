@@ -20,7 +20,9 @@ from support_agent.agent.eligibility import (
     describe_missing_order,
     describe_open_window,
     describe_outcome_boundary,
+    describe_stated_bound,
     describe_status_conflict,
+    describe_unverified_window_claim,
     describe_window_gap,
 )
 from support_agent.rag.answer import create_siliconflow_chat_model, generate_answer_from_evidence
@@ -635,6 +637,7 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
             describe_status_conflict(assessment, visible_after_fallback),
             describe_window_gap(assessment, visible_after_fallback),
             describe_open_window(assessment, visible_after_fallback),
+            describe_stated_bound(assessment, visible_after_fallback),
             describe_missing_order(assessment, visible_after_fallback),
             # The outcome boundary is a fact about how approvals work, not something the
             # model must remember: an unsafe-citation fallback that omits it leaves a
@@ -660,6 +663,7 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
         describe_status_conflict(assessment, result.answer),
         describe_window_gap(assessment, result.answer),
         describe_open_window(assessment, result.answer),
+        describe_stated_bound(assessment, result.answer),
         describe_missing_order(assessment, result.answer),
         describe_channel_rebuttal(assessment, question, result.answer),
         describe_outcome_boundary(assessment, question, result.answer),
@@ -669,7 +673,10 @@ def generate_policy_answer(state: dict[str, Any]) -> dict[str, Any]:
     # fallback path above keeps every note on purpose — there the model's prose is thrown
     # away, so a dropped note would leave that one message with no verdict at all.
     notes = _drop_notes_already_told(notes, _previous_assistant_answer(state))
-    answer = "\n\n".join([*notes, result.answer]) if notes else result.answer
+    # This one is appended rather than prepended: it names a claim in the prose that the
+    # facts do not support, so it has to be read after that claim, not before it.
+    correction = describe_unverified_window_claim(assessment, result.answer)
+    answer = "\n\n".join([*notes, result.answer, *([correction] if correction else [])])
     return {
         "answer": answer,
         "citations": result.citations,

@@ -111,7 +111,7 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 
 答复正文由模型生成，不能作为判定依据；下面两个结构由纯函数计算，调用方可以直接核对结论，不必从散文里推断。
 
-`aftersale_assessment`（售后窗口算术）：`order_id`、`order_status`、`product_customized`、`days_since_received` 与 `days_source`（`order.received_date` / `question.stated_days` / `unknown`）、`stated_days`、`days_conflict`、`return_window_open`、`return_without_reason`、`return_window_days`、`quality_claim_within_window`、`quality_claim_allowed`、`quality_window_days`、`evidence_required`、`human_review_required`、`is_aftersale_question`。
+`aftersale_assessment`（售后窗口算术）：`order_id`、`order_status`、`product_customized`、`days_since_received` 与 `days_source`（`order.received_date` / `question.stated_days` / `unknown`）、`stated_days`、`stated_days_upper_bound`、`days_conflict`、`return_window_open`、`return_without_reason`、`return_window_days`、`quality_claim_within_window`、`quality_claim_allowed`、`quality_window_days`、`evidence_required`、`human_review_required`、`is_aftersale_question`。
 
 `safety`（准入与澄清）：
 
@@ -124,7 +124,7 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 
 **`null` 不等于 `false`**：两个结构里的布尔字段为 `null` 时表示「这一轮无法判定」，例如纯政策问题既没有授权也没有拒绝、订单没有签收日期、本轮没人问质量问题。把 `null` 当 `false` 会把「没测到」误记成「答错」，外部评测项目（`D:\evaluation`）就靠这条区分来统计可观测覆盖率。
 
-六处确定性披露，均由纯函数生成并前置，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这些点：
+八处确定性披露，均由纯函数生成，模型散文本身不改——实测 7B 在事实齐备时仍会漏掉这些点。除最后一处追加在末尾外，其余均前置：
 
 | 触发条件 | 生成函数 | 说什么 |
 |---|---|---|
@@ -134,6 +134,11 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 | 窗口在期内而散文未提 15 日 | `describe_open_window` | 仍在 15 日质量售后窗口内，政策允许提交质量售后申请 |
 | 客户以「完全不能申请售后」为前提发问 | `describe_channel_rebuttal` | 质量问题可以提交售后申请；定制商品只是不适用无理由退货 |
 | 客户实际在要一个结果而散文未含免责 | `describe_outcome_boundary` | 申请不等于批准，不能保证退款或换货获批 |
+| 客户只给了上界（「签收不到 N 天」） | `describe_stated_bound` | 这是上界而非确切天数，不据此推算签收日期；上界若已落在窗口内则说明窗口未关闭，否则说明需按记录核实 |
+
+| 签收天数未知而散文仍断言「已超过 / 仍在 15 天」 | `describe_unverified_window_claim` | 该判断缺少签收依据，不能作为结论 |
+
+最后一条**追加在答复末尾**而不是前置：它纠正的是紧随其后的模型散文，放在前面会读成一句无来由的话（真机实测：`签收不到三十天` 时确定性句说「无法判断」，模型仍写「您的商品签收已超过15天」）。引用校验失败的回退路径不加这一条——那条路上模型散文已被丢弃，没有可纠正的断言。
 
 另有 `describe_missing_order`：既无订单号也无签收天数的售后问题，答复会追问订单号并说明在此之前无法确认窗口。它不并入上表，因为它属于「缺资料」而不是「纠正错误结论」。
 
@@ -141,7 +146,9 @@ Ticket 与审批通过同一租户内的 Thread 关联；待审批时工单进�
 
 两句窗口说明的**归因跟随计算来源**：签收天数来自订单记录时写「按订单记录」，来自客户自述时写「按您提供的签收天数」。原始实现一律写「按订单记录」，在没有订单号的问题上等于把客户自己的说法记到一份从未查过的记录头上——和披露句本身要防的「无依据断言」是同一类错误。
 
-天数解析接受「签收 12 天」「签收第 12 天」「签收后第 3 天」「12 天前签收」等写法。**「第」字曾被漏掉**，`签收第12天` 解析为 `null`，资格判断整块变成 `null` 且不报错——外部评测里有 2 条案例就是这个原因（不是模型漏写窗口，是窗口从来没被算出来）。中文数字（「签收第十二天」）仍不支持。
+天数解析接受「签收 12 天」「签收第 12 天」「签收后第 3 天」「12 天前签收」等写法。**「第」字曾被漏掉**，`签收第12天` 解析为 `null`，资格判断整块变成 `null` 且不报错——外部评测里有 2 条案例就是这个原因（不是模型漏写窗口，是窗口从来没被算出来）。中文数字（「签收第十二天」「签收三十天」「签收第一百零五天」）自 2026-12-05 起支持；「一两天」「三五天」这类模糊并列数字刻意返回 `unknown`，不猜一个数。
+
+**上界不等于天数**：「签收不到一天」不解析成 0 天，而是记在 `stated_days_upper_bound` 里，`days_since_received` 仍为 `null`。上界的作用是**把窗口判进来**：`不到 N 天` 意味着天数 ≤ N−1，所以 `不到十六天` 可以确定 15 日窗口未关闭，而 `不到三十天` 两边都可能，窗口保持 `null`。修改前这类说法解析结果为空，整块资格判断变成 `null`，客户问「刚收到不到一天，有质量问题能退吗」只能得到一句「请提供订单号」。
 
 ### 演练模式（`dry_run`）
 
