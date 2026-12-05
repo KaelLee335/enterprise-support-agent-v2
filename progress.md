@@ -1030,3 +1030,12 @@
 - **`safety.clarification_required` 语义修正**：原来只等于 `intent == "clarify"`，于是「答复明明在追问订单号和签收日期、路由却走 policy_qa」时该字段为 `False`，与答复自相矛盾。现在：售后问题 + 无订单号 + 无签收天数，一律报 `clarification_required=true`（`clarify_reason=unverified_aftersale_context`、`clarification_missing=[order_id, received_date]`），路由不变。
 - **引用校验失败不再清空结论**：模型偶发引用未检索到的编号时，原实现把整段答复换成「生成的回答未能通过来源编号检查」，把已经算出来的窗口判定一起丢掉——客户问「签收 16 天还能申请吗」得到的是空白。现在保留确定性披露句（签收冲突/状态冲突/窗口关闭/缺订单号）再加兜底句；披露句的存在性判定改为针对**最终会显示的文本**，否则被丢弃的模型原文里出现「15日」会把该说的话压掉。
 - 验证：新增 14 项测试（四态判定、三个披露句的触发与抑制、引用失败保留结论、safety 语义），全量 **361 passed / 72.8s**；镜像在 WSL 重建并 `up -d`，8000 healthy。
+
+## 2026-12-05 12:15–12:30 — 巡检：中文数字天数解析缺口（历史待办清理）
+
+- 起因：历史多轮把「`签收第十二天` 仍不支持」记为待办。`_DAYS_AFTER_RECEIPT` / `_DAYS_BEFORE_RECEIPT` 只吃 `\d{1,3}`，于是「签收第十二天 / 签收十二天 / 签收三十天 / 签收后三天」全部 `parse_days_from_question → None`。后果与 22:15 那次「第」字缺陷同类但更隐蔽：`days_since_received=None` 让整块 `aftersale_assessment` 静默失效且不报错，窗口判定全 `None`、确定性披露句（`describe_window_gap` / `describe_open_window`）一律返回空——客户问「签收第三十天还能申请吗」拿不到任何窗口结论。**这是纯解析能力缺口，不涉及基准、评分口径或案例定义，按「能修立刻修」直接落地。**
+- 改动（`src/support_agent/agent/eligibility.py`，纯函数）：两条正则的数字位改为 `\d{1,3}` 或中文数字串 `[零〇一二两三四五六七八九十百]{1,6}`；新增 `_number_from_token` 处理「十二=12 / 三十=30 / 一百零五=105 / 两天前签收=2」，含单位按十/百进位、无单位时补 1。**刻意不猜模糊表述**：「一两天」「三五天」这类并列数字返回 `None`，空格拆开的「第十 五 天」也不猜——把模糊说法编造成确定天数，比报 unknown 更糟。
+- 新增独立测试 `tests/test_chinese_numeral_days.py`（24 项，用新文件避开并发写者正在改的 `test_aftersale_assessment.py`）：覆盖中文数字各写法、ASCII 回归（原行为不变）、边界（第十五天在窗内 / 第十六天超窗）、订单记录仍优先于客户自述且 `days_conflict=True`、以及最关键的**披露句真的会触发**——超 30 天时 `describe_window_gap` 不再返回空字符串。
+- 验证：定向 24 passed；全量 **363 → 387 passed / 48.76s**，无回归。镜像在 WSL `docker compose build support-agent` 重建（历史教训：不能用 `docker build -t project2-support-agent:latest`，那个 tag 与 compose 实际使用的 `project_2-support-agent` 不是同一个），`up -d` 后 8000 healthy。容器内 `PYTHONPATH=/app/src` 复核 `签收第十二天 → 12`、`签收第三十天 → days=30 / quality_within=False`；真实 `POST /chat` 端到端返回 `days_since_received=12`、`days_source=question.stated_days`、`quality_claim_within_window=True`，答案正确写出「仍在 15 天质量售后窗口内」。
+- **提交归属提示**：本轮编辑期间并发写者用 `git add -A` 把 `eligibility.py` 的中文数字改动一并收进了 `f172f33`（该提交信息只写了政策号误判与披露句收紧，未提及中文数字）。没有改写共享历史——按 20:50 的教训，重写历史的风险高于提交信息不准确；归属以本段为准。配套测试 `tests/test_chinese_numeral_days.py` 由本轮单独提交 `1a67aed`（只 `git add` 这一个文件，不用 `-A`，避免替并发写者签字）；本地提交、未 push（对外动作需授权）。
+- 网络：直连 pypi 10s 超时、代理 7897 → github 200/2.25s，进程存活；本轮无对外下载，未改任何代理配置。
