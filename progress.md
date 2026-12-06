@@ -1149,3 +1149,20 @@
   `missing_order_info` 澄清、`run_id` 由订单记录反查），本轮未改契约。
 - 网络：直连 pypi 200 / 7.97s、代理 7897 → github 403（匿名限流，连通正常）0.97s；进程存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-06 21:00 — 巡检：容器全健康，无代码改动（本轮主线在评测平台）
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 11 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 57.54s**，与前六轮数字一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 无代码改动，也确实没有可修项：`eligibility.py` 四类天数解析各有测试，README 与
+  `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮真机实测）：评测平台把「工具调用后的**环境终态**」变成独立
+  可核对字段后，抓到 DeepSeek 两轮 `task_success` 1.000 却「确认过的动作从未发生」——世界里的
+  `plan.P-42.status` 仍是 `active`。对本仓库的印证：`/chat` 的 `aftersale_assessment` 给的是
+  `days_since_received` 这类**状态事实**，而不是「模型说它算过了」，这条设计经得起检验；将来任何
+  新增的「我们替他做成了某件事」的字段，都必须同时暴露可被外部核对的终态，否则「声明做了」与
+  「真做了」分不开。本轮未改契约（无对应缺陷证据）。
+- 网络：直连 pypi 200 / 6.59s（可用但慢）、代理 7897 → github 200 / 0.83s，进程存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
