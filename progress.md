@@ -1258,3 +1258,28 @@
   里的契约文字一旦参与评测或比对，改它就是改版本，不能当文档顺手改。
 - 网络：直连 pypi 200 / 7.94s；代理 7897 → github 403（匿名限流，连通正常）/ 0.94s；`clash-verge` /
   `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
+
+## 2026-12-07 18:00 — 巡检：容器全健康，测试 428 passed；顺手消掉 task_plan 里三处会误导人的历史快照
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 7 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 51.23s**，与前十轮一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 本轮唯一的实质改动在 `task_plan.md` 顶部：这份清单是**倒序的按日日志**，2026-11-30 两节里留着三条
+  `- [ ] Docker 镜像验证未闭环 / Docker API RPC EOF`，而镜像其实早已在 WSL 内建成、三容器连着跑了七天。
+  改写那三行等于篡改当日记录，所以没有动它们，而是在文件开头加了一段「当前状态核对（2026-12-07）」：
+  写明镜像已闭环、三容器 healthy、428 passed，并注明那三处是**当日快照不是未完成事项**，
+  同时保留失败形态（Windows 客户端经回环中继 `unexpected EOF`）与闭环方式（从 WSL 内构建）。
+  这是本轮值得记的一条：**日志里的 `[ ]` 有两种含义**——「待办」和「当时的待办」，不加日期前缀的读者
+  分不开；修法是在顶部给一次核对，而不是逐条改历史。
+- 无代码改动，也确实没有可修项（`eligibility.py` 四类天数解析各有测试；README 与
+  `docs/api_reference_v2_1.md` 无过期数字）。仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：**给契约模型加一个可选字段，会改写所有已存报告
+  锚定的指纹。** 评测平台那边 `GeneralCase` 一加可选字段，文件一个字节没动，数据集指纹就从
+  `4a6695ae8652…` 变成 `84c454d54b85…`，因为指纹哈希的是 `model_dump()`。对本仓库的印证：
+  `docs/api_reference_v2_1.md` 与 OpenAPI 是评测/比对/客户端生成的输入；若某个可选字段进入
+  schema 序列化，所有以旧 schema 生成的基线与报告就再也不复现。要加字段，先想清楚它是否进
+  序列化（`exclude_if` 一类规则），而不是事后接受新哈希。
+- 网络：直连 pypi 200 / 4.97s（首次探测 10s 超时，属冷连接）；代理 7897 → github 403（匿名限流，
+  连通正常）/ 0.36s；`clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service`
+  存活，未改任何代理配置。

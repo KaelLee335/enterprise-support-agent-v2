@@ -1,5 +1,13 @@
 # 项目推进计划
 
+> **当前状态核对（2026-12-07 18:00 巡检）**：镜像已在 WSL 内构建闭环
+> （`cd /mnt/d/project_2 && docker build -t project2-support-agent:latest .`），
+> `project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 7 小时且全 healthy，
+> `127.0.0.1:8000/health` → `{"status":"ok"}`，全量 pytest **428 passed**。
+> 下文 2026-11-30 与「产品级前端与审批工作台改造」两节里那三处
+> 「Docker 镜像验证未闭环 / Docker API RPC EOF」是**当日快照，不是未完成事项**；原文保留以便追溯
+> 当时的失败形态（Windows 客户端经回环中继 `unexpected EOF`），闭环方式是从 WSL 内构建。
+
 ## Phase 4.10：GND-13 退款阶段状态边界
 
 - [x] 发现“检验通过两天”被错误推断为该订单仍在发起阶段。
