@@ -1283,3 +1283,21 @@
 - 网络：直连 pypi 200 / 4.97s（首次探测 10s 超时，属冷连接）；代理 7897 → github 403（匿名限流，
   连通正常）/ 0.36s；`clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service`
   存活，未改任何代理配置。
+
+## 2026-12-07 19:00 — 巡检：容器与测试全绿，无待修项；本轮只核对不作改动
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 8 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 49.01s**，与前十轮一致，无回归。
+- 无代码改动，也确实没有可修项：`git status` 干净（HEAD `241918f`），`task_plan.md` 顶部的
+  2026-12-07「当前状态核对」仍然成立（镜像已在 WSL 内建成、三容器连着跑、428 passed），
+  `docs/api_reference_v2_1.md` 与 README 里没有对不上当前运行的数字。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。这是本项目唯一的前进障碍，且属人工决策，
+  自动化巡检不会替用户回答。
+- 本轮值得记的一条（来自 `D:\evaluation` 的实测）：**「多跑几轮」不是方差测试**。那边把一条案例
+  多跑四轮，68 次运行逐案判定完全相同——没有方差可平均，多跑只是重复。对本仓库的印证：
+  `aftersale_assessment` 这类只报单次结果的评测，若要谈稳定性，得先有「什么会变」的假设，
+  否则 N 轮一致的结论强度并不随 N 增长。
+- 网络：直连 pypi 200 / 4.97s、代理 7897 → github 403（匿名限流，连通正常）/ 0.36s；
+  `clash-verge` / `verge-mihomo` 存活，未改任何代理配置。
