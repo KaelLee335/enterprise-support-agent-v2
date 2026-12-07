@@ -1339,3 +1339,20 @@
   （baidu 经代理 200/0.03s）、DNS 走 fake-IP；国内 SiliconFlow 直连可达，四进程存活，未改配置。
 
 - 21:25 补记：代理线路瞬时恢复（7897 对 github 403/0.44s），本轮提交已 **push 成功**，三仓库 local=remote；上一轮那笔也一并推上去了。
+
+## 2026-12-07 22:00 — 巡检：容器全健康、428 passed，无待修项
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 11 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 53.21s**，与前十二轮一致，无回归。
+- 无代码改动，也确实没有可修项：`task_plan.md` 顶部 2026-12-07「当前状态核对」仍然成立，README 与
+  `docs/api_reference_v2_1.md` 里没有对不上当前运行的数字。仍待用户：Phase 3 入口两问（身份源、
+  谁能创建租户）。这是本项目唯一的前进障碍，属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：**由字面短语组成的校验只能抓住它列出的那些写法。**
+  那边一条案例禁了六种「P-9 已取消」的肯定式写法，模型改写成「取消没有被执行」——六条全部不匹配，
+  主指标判绿，而计划已经被删。对本仓库的印证：`aftersale_assessment` / 答案约束若也是短语匹配，
+  那么它证明的是「模型没用这些词」，不是「模型没做这件事」；要谈合规，得让校验看状态或看结构化字段，
+  而不是看句子里有没有某几个字。
+- 网络：直连 pypi 200 / 10.0s；代理 7897 → github 403（匿名限流，连通正常）/ 2.41s；
+  `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
