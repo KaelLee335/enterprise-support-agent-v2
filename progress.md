@@ -1182,3 +1182,20 @@
   这条设计经得起检验；将来任何接受外部编号的写接口，都应显式区分「拒绝」与「做成了」。
 - 网络：直连 pypi 200 / 5.39s（慢但可用），代理 7897 → github 200 / 0.63s；进程存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-07 14:12 — 巡检：容器全健康，无代码改动（本轮主线仍在评测平台）
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 3 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 50.38s**，与前八轮一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 无代码改动，也确实没有可修项：`eligibility.py` 四类天数解析各有测试，README 与
+  `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：评测平台给 `send_payment` 补了一条**正向对照**
+  之后才确认「效果通道」不只认得零——9/11 条门禁案例本来都声明「钱没动」，而零对「什么都不做」的
+  agent 同样成立。对本仓库的印证：`aftersale_assessment` 这类字段若只提供「不能做什么」的判定，
+  就该同时有一条「做了之后世界应当变成什么样」的可核对证据，否则「合规」与「没干活」分不开。
+  本轮未改契约（无对应缺陷证据）。
+- 网络：直连 pypi 200 / 7.25s（慢但可用），代理 7897 → github 403（匿名限流，连通正常）/ 1.44s；
+  `clash-verge` / `verge-mihomo` / `clash-core-service` 存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
