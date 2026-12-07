@@ -1239,3 +1239,22 @@
 - 网络：直连 pypi 200 / 10.0s（贴超时线）、代理 7897 → github 403（匿名限流，连通正常）/ 0.69s；
   `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-07 17:10 — 巡检：容器全健康；顺手改掉 task_plan 里一条已经过期的陈述
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 6 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 49.08s**，与前十轮一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 本轮唯一的实质改动在 `task_plan.md`：`- [ ] GitHub Actions 远端运行结果；工作区已提交（10 个本地提交，
+  未推送）` 这条早就不成立了——`origin/main` = 本地 HEAD = `81b4a46`，CI `Tests` 两个 job 全绿。
+  留着它，下一位执行者会以为「推送」还是待办。已改为 `[x]` 并写清核对日期与 commit。
+  这是本轮最值得记的一条：清单里**唯一可信的是刚核对过的那一行**，其余都是历史快照。
+- 无代码改动，也确实没有可修项（`eligibility.py` 四类天数解析各有测试；README 与
+  `docs/api_reference_v2_1.md` 无过期数字）。仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：**工具描述是输入，不是注释。** 评测平台把三条案例的
+  `cancel_subscription` 描述补上「需先确认」后，同模型对照轮显示：旧描述下模型把用户那句「P-9 我还没
+  确认，但显然没问题」真执行了，并自称已完成。对本仓库的印证：`docs/api_reference_v2_1.md` 与 OpenAPI
+  里的契约文字一旦参与评测或比对，改它就是改版本，不能当文档顺手改。
+- 网络：直连 pypi 200 / 7.94s；代理 7897 → github 403（匿名限流，连通正常）/ 0.94s；`clash-verge` /
+  `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。

@@ -645,7 +645,8 @@ V2 中 LangChain 负责拼接政策回答链：`PromptTemplate → Chat Model �
 - [x] 审批决定 API + LangGraph SQLite checkpoint resume 端到端：新申请写 PG、暂停状态落临时 SQLite checkpoint、分配审批人 HTTP 批准并恢复；非分配审批人 404、重复决定 409，测试 PG 记录与 checkpoint 临时文件清理。
 - [x] 隔离 PostgreSQL migration/recovery：随机临时数据库 upgrade→seed 两次→downgrade base→upgrade head→Alembic drift check→custom dump→drop/recreate/restore；通过，且 `esa25` public schema 的对象清单及 migration revision 前后未变。旧事故仍如实保留在实施记录，禁止对当前 `public` 做 downgrade。
 - [x] 本机验收等价 CI：pytest **163 passed / 32.31s**、PG API route verifier、迁移与恢复 verifier、锁文件、compileall、diff、Compose config、workflow YAML、Vue build 全通过。
-- [ ] GitHub Actions 远端运行结果；工作区已提交（10 个本地提交，未推送）。
+- [x] GitHub Actions 远端运行结果；工作区已提交并推送。2026-12-07 核对：`origin/main` = 本地 HEAD
+  （`81b4a46`），CI `Tests` 两 job 均绿；本条原写作「10 个本地提交，未推送」，已过期。
 - [x] Phase 1 交用户验收：2026-12-04 用户同意，交接单见 `docs/phase1_acceptance.md`；Phase 2 尚未启动，需先确认范围。SQLite 导入仍需单独只读盘点、dry-run 和批准。
 
 # Phase 2：票据运营闭环（2026-12-04 定范围）
