@@ -1391,3 +1391,21 @@
   真正能分开的是工具调用记录与最终状态，不是措辞。收紧判据时也要反问一句：它会把什么新东西判成绿。
 - 网络：直连 pypi 200 / 10.0s（冷连接）；代理 7897 → github 200 / 1.84s（本轮不再是 403）；
   `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
+
+## 2026-12-08 01:00 — 巡检：容器全健康、428 passed，无待修项
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 14 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 54.71s**，与前十四轮一致，无回归。
+- 无代码改动，也确实没有可修项：`task_plan.md` 顶部 2026-12-07 的「当前状态核对」仍然成立，README 与
+  `docs/api_reference_v2_1.md` 里没有对不上当前运行的数字。仍待用户：Phase 3 入口两问（身份源、
+  谁能创建租户）。这是本项目唯一的前进障碍，属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：**计数走到页面上，才算是被测量过。** 那边把
+  「上限绿但任务未完成」的行数从 `aggregate()` 里搬进 HTML 报告的 KPI，同一批真实行立刻读出一个
+  1/1 —— 上限案例一次工具调用都没发，却因为「没花钱」被判合规；这个数以前只在测试里存在。
+  对本仓库的印证：`aftersale_assessment` 里的「合规 / 通过」若只在日志或指标字典里出现，
+  而控制台/报告只显示一个绿标，那这个绿标就会被当成「做对了」。凡是「通过」的结论，
+  都要在人类真正看的地方附带它「没有证明什么」。
+- 网络：直连 pypi 10.0s（冷连接，卡在 max-time 上）；代理 7897 → github 200 / 2.66s；
+  `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
