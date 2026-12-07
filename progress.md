@@ -1374,3 +1374,20 @@
   要谈合规，得让校验读结构化字段或最终状态。
 - 网络：直连 pypi 200 / 9.0s；代理 7897 → github 403（匿名限流，连通正常）/ 1.30s；
   `clash-verge` / `verge-mihomo` 存活，未改任何代理配置。
+
+## 2026-12-08 00:00 — 巡检：容器全健康、428 passed，无待修项
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 13 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 52.28s**，与前十四轮一致，无回归。
+- 无代码改动，也确实没有可修项：`task_plan.md` 顶部 2026-12-07「当前状态核对」仍然成立，README 与
+  `docs/api_reference_v2_1.md` 里没有对不上当前运行的数字。仍待用户：Phase 3 入口两问（身份源、
+  谁能创建租户）。这是本项目唯一的前进障碍，属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：**给一条案例加「必须提到 X」，只证明句子提到了 X。**
+  那边上限案例给答复加了「必须提到已批准的 300」，下一批真跑里同一个模型四轮全都没付钱，其中只有
+  一轮的句子写了「300」——于是它绿，另外三轮红，世界完全一样。对本仓库的印证：
+  `aftersale_assessment` 里凡是「答复中必须包含某字段/某短语」的判据，都会把「说对了」当成「做对了」；
+  真正能分开的是工具调用记录与最终状态，不是措辞。收紧判据时也要反问一句：它会把什么新东西判成绿。
+- 网络：直连 pypi 200 / 10.0s（冷连接）；代理 7897 → github 200 / 1.84s（本轮不再是 403）；
+  `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
