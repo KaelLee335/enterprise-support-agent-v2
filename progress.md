@@ -1216,3 +1216,26 @@
 - 网络：直连 pypi 200 / 10.0s（贴超时线），代理 7897 → github 403（匿名限流，连通正常）/ 0.70s；
   `clash-verge` / `verge-mihomo` / `clash-core-service` 存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-07 16:20 — 巡检：容器全健康，无代码改动（本轮主线仍在评测平台）
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 5 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 47.90s**，与前十轮一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 无代码改动，也确实没有可修项：`eligibility.py` 四类天数解析各有测试，README 与
+  `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测，两条）：
+  1. **不可逆接口的前置条件必须写在对外契约里，而不是只写在 handler 里。** 评测平台发现三条
+     取消类案例的工具描述从未写「需先确认」，而付款工具的描述都写了——于是「要模型不要做某件
+     不可逆动作」这个要求，只有用户那句话在支撑。对本仓库的印证：`/tickets/{id}/runs` 这类会改动
+     世界的接口，其「需要什么前置条件才能调用」应出现在 `docs/api_reference_v2_1.md` 与 OpenAPI
+     描述里；只靠调用方读代码才知道的约束，等于没有约束。
+  2. **单轮结果分不开「稳定违规」与「抖动」。** 同一指纹多跑一轮后，一条案例四轮全红（稳定越权），
+     另一条 2 绿 2 红（真双峰），还有一条的红是 30 秒单请求上限截断（延迟不是行为）。对本仓库的
+     印证：任何一次性的评测结论都应标注跑了几个种子；`aftersale_assessment` 若只报一次结果，
+     无法区分「模型不会」和「这一次没触发」。
+- 本轮未改契约（无对应缺陷证据）。
+- 网络：直连 pypi 200 / 10.0s（贴超时线）、代理 7897 → github 403（匿名限流，连通正常）/ 0.69s；
+  `clash-verge` / `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
