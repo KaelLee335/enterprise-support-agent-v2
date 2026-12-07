@@ -1318,3 +1318,22 @@
   多跑几遍然后说 N 次一致。
 - 网络：直连 pypi 200 / 5.03s；代理 7897 → github 403（匿名限流，连通正常）/ 0.55s；`clash-verge` /
   `verge-mihomo` / `clash-core-service` / `clash-verge-service` 存活，未改任何代理配置。
+
+## 2026-12-07 21:00 — 巡检：容器全健康、428 passed，无待修项；三仓库 push 仍未成功
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 10 小时全 healthy，
+  无 Restarting/Exited，因此未做故障式重建；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 48.03s**，与前十一轮一致，无回归。
+- 无代码改动，也确实没有可修项；`task_plan.md` 顶部 2026-12-07「当前状态核对」仍然成立，README 与
+  `docs/api_reference_v2_1.md` 里没有对不上当前运行的数字。仍待用户：Phase 3 入口两问（身份源、
+  谁能创建租户）。这是本项目唯一的前进障碍，属人工决策。
+- **上一轮 20:00 的本地提交 `456285a` 本轮仍未能 push**：直连 `api.github.com` 解析到 Clash fake-IP
+  `198.18.0.192`、TLS 握手失败（curl exit 35 / 5s），代理 7897 同样失败（虽然代理到百度 200/0.03s），
+  git 报 `schannel: failed to receive handshake`。四个 Clash 进程存活，**未改任何代理配置**。
+  已确认不是仓库问题：远端地址本身 `000/5s`，与 `api.github.com` 同一种失败。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮实测）：那边把一条案例的六轮读数「0.5」补到十轮变成 0.7，
+  靠的不是多跑几轮，而是**把「刚才那四轮」也当成抽样**。对本仓库的印证：`428 passed` 是「这一版代码
+  通过」的陈述，不是「428 这个数有意义」——数字只在它对应的那次运行里成立，重跑只是重述。
+- 网络：境外线路不通（直连 pypi 首次 200/10.0s、复测 000/5s），代理 7897 → github `000`/5s
+  （baidu 经代理 200/0.03s）、DNS 走 fake-IP；国内 SiliconFlow 直连可达，四进程存活，未改配置。
