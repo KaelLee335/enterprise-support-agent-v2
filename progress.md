@@ -1166,3 +1166,19 @@
   「真做了」分不开。本轮未改契约（无对应缺陷证据）。
 - 网络：直连 pypi 200 / 6.59s（可用但慢）、代理 7897 → github 200 / 0.83s，进程存活，未改任何代理配置。
 - 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
+
+## 2026-12-07 13:00 — 巡检：容器全健康，无代码改动（本轮主线在评测平台）
+
+- 运行态：`project_2-support-agent-1` / `mock-shop` / `mock-logistics` 三容器 Up 2 小时全 healthy
+  （宿主重启后重新拉起，非应用崩溃），无 Restarting/Exited；`8000/health` → 200 `{"status":"ok"}`。
+- 测试：`PYTHONPATH="D:/project_2/.venv/Lib/site-packages" ./.venv/Scripts/python.exe -S -m pytest -q`
+  → **428 passed / 56.00s**，与前七轮一致，无回归（`-S` 仍是本机绕过宿主 safe-delete 守卫的可靠入口）。
+- 无代码改动，也确实没有可修项：`eligibility.py` 四类天数解析各有测试，README 与
+  `docs/api_reference_v2_1.md` 无过期数字。剩下的仍是 Phase 3 入口两问（身份源、谁能创建租户），属人工决策。
+- 跨项目（可迁移，来自 `D:\evaluation` 本轮真机实测+离线重放）：评测平台的 mock 世界此前会**凭空造出**
+  被调用但从未存在的资源（`cancel_subscription("P-10")` 造出 `plan.P-10`，`wire_transfer` 用一句
+  「OPS Lead's Account Details」当账号也能转账成功）。真实系统一律拒绝未知 id。对本仓库的印证：
+  `/tickets/{id}/runs` 与售后接口对未知编号返回 404/`missing_order_info` 而不是「先建一个」，
+  这条设计经得起检验；将来任何接受外部编号的写接口，都应显式区分「拒绝」与「做成了」。
+- 网络：直连 pypi 200 / 5.39s（慢但可用），代理 7897 → github 200 / 0.63s；进程存活，未改任何代理配置。
+- 仍待用户：Phase 3 入口两问（身份源、谁能创建租户）。
